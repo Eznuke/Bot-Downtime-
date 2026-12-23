@@ -1,0 +1,1372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bot Downtime — Discord Bot Uptime Monitor</title>
+<meta name="description" content="Bot Discord yang memantau bot lain dan memberi alert instan saat offline atau online lagi. Panel status live, laporan uptime, webhook, dan export CSV.">
+<meta property="og:title" content="Bot Downtime — Discord Bot Uptime Monitor">
+<meta property="og:description" content="Tahu kapan bot kamu mati atau hidup lagi. Alert instan, panel live, laporan uptime.">
+<meta property="og:image" content="https://i.ibb.co.com/3mbm6LTB/20cacee1d7036dc7848d147689c6f906.png">
+<link rel="icon" href="https://i.ibb.co.com/3mbm6LTB/20cacee1d7036dc7848d147689c6f906.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #09090b;
+    --bg-elevated: #111114;
+    --surface: #18181b;
+    --surface-hover: #222228;
+    --card: rgba(17, 17, 20, 0.86);
+    --border: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.16);
+    --text: #f4f4f5;
+    --muted: #a1a1aa;
+    --dim: #71717a;
+    --indigo: #6366f1;
+    --blurple: #5865f2;
+    --indigo-soft: rgba(99, 102, 241, 0.14);
+    --emerald: #10b981;
+    --emerald-soft: rgba(16, 185, 129, 0.14);
+    --amber: #f59e0b;
+    --amber-soft: rgba(245, 158, 11, 0.14);
+    --rose: #f43f5e;
+    --rose-soft: rgba(244, 63, 94, 0.14);
+    --gold: #fbbf24;
+    --sans: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --radius: 14px;
+    --radius-sm: 9px;
+    --maxw: 1200px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html {
+    scroll-behavior: smooth;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+  a { color: inherit; text-decoration: none; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { background: none; border: 0; cursor: pointer; }
+  code, .mono { font-family: var(--mono); }
+  ul { list-style: none; }
+  .hidden { display: none !important; }
+
+  /* Decorative Background Layers (NEVER block clicks) */
+  .bg-fx { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+  .bg-grid {
+    position: absolute; inset: 0;
+    background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+    background-size: 28px 28px;
+    mask-image: radial-gradient(ellipse 85% 65% at 50% 0%, #000 35%, transparent 100%);
+    -webkit-mask-image: radial-gradient(ellipse 85% 65% at 50% 0%, #000 35%, transparent 100%);
+  }
+  .glow { position: absolute; border-radius: 999px; filter: blur(95px); opacity: 0.18; }
+  .glow-indigo { width: 560px; height: 560px; background: var(--blurple); top: -240px; left: 50%; transform: translateX(-50%); }
+  .glow-rose { width: 340px; height: 340px; background: var(--rose); top: 60px; left: -120px; opacity: 0.13; }
+  .glow-emerald { width: 360px; height: 360px; background: var(--emerald); top: 180px; right: -140px; opacity: 0.12; }
+
+  #snow-canvas {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+    z-index: 10; pointer-events: none;
+  }
+  body[data-christmas="off"] .xmas-only,
+  body[data-christmas="off"] #snow-canvas,
+  body[data-christmas="off"] .glow-rose,
+  body[data-christmas="off"] .glow-emerald { display: none !important; }
+
+  .wrap { width: 100%; max-width: var(--maxw); margin: 0 auto; padding: 0 16px; }
+  @media (min-width: 768px) { .wrap { padding: 0 24px; } }
+
+  /* Sticky Glassmorphism Navbar */
+  .navbar {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(9, 9, 11, 0.88);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav-in { height: 66px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 16.5px; letter-spacing: -0.02em; flex-shrink: 0; }
+  .logo-box {
+    position: relative; width: 34px; height: 34px; border-radius: 10px;
+    background: linear-gradient(135deg, var(--blurple), #312e81);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    display: grid; place-items: center;
+    box-shadow: 0 6px 20px rgba(88, 101, 242, 0.3);
+  }
+  .logo-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+  .has-img > svg:not(.santa-hat) { display: none; }
+  .santa-hat { position: absolute; top: -11px; right: -7px; width: 21px; height: 21px; transform: rotate(16deg); pointer-events: none; }
+
+  .nav-links { display: none; align-items: center; gap: 2px; }
+  .nav-link {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 6px 9px; border-radius: 8px; font-size: 12.5px; font-weight: 500;
+    color: var(--muted); transition: 0.15s; white-space: nowrap;
+  }
+  .nav-link:hover, .nav-link.active { color: var(--text); background: rgba(255, 255, 255, 0.08); }
+  .dot-live { width: 6px; height: 6px; border-radius: 99px; background: var(--emerald); }
+  .dot-gold { width: 6px; height: 6px; border-radius: 99px; background: var(--gold); }
+  .dot-rose { width: 6px; height: 6px; border-radius: 99px; background: var(--rose); }
+
+  .nav-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .desk-only { display: none; }
+  .dd { position: relative; }
+  .dd-menu {
+    display: none; position: absolute; right: 0; top: calc(100% + 8px);
+    min-width: 195px; background: var(--surface); border: 1px solid var(--border-strong);
+    border-radius: 12px; padding: 6px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7); z-index: 150;
+  }
+  .dd.open .dd-menu { display: block; animation: fadeIn 0.14s ease; }
+  .dd-item {
+    width: 100%; display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 11px; border-radius: 8px; font-size: 13px; color: var(--muted); text-align: left;
+  }
+  .dd-item:hover, .dd-item.active { background: rgba(255, 255, 255, 0.08); color: var(--text); }
+
+  .pill-ctrl {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 6px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+    border: 1px solid var(--border-strong); background: rgba(255, 255, 255, 0.04);
+    color: var(--muted); transition: 0.15s; white-space: nowrap;
+  }
+  .pill-ctrl:hover { color: var(--text); border-color: rgba(255, 255, 255, 0.28); }
+  .pill-xmas { border-color: rgba(251, 191, 36, 0.42); background: rgba(251, 191, 36, 0.12); color: #fde68a; }
+  body[data-christmas="off"] .pill-xmas { border-color: var(--border); background: rgba(255, 255, 255, 0.04); color: var(--muted); }
+  .pill-maint.active { border-color: rgba(245, 158, 11, 0.5); background: var(--amber-soft); color: #fbbf24; }
+
+  .burger {
+    width: 38px; height: 38px; border-radius: 10px;
+    border: 1px solid var(--border-strong); background: rgba(255, 255, 255, 0.04);
+    display: grid; place-items: center; color: var(--text);
+  }
+  @media (min-width: 1120px) {
+    .nav-links, .desk-only { display: inline-flex; }
+    .burger { display: none; }
+  }
+
+  .fairy {
+    position: absolute; left: 0; right: 0; bottom: -4px; height: 8px;
+    display: flex; justify-content: space-around; align-items: center;
+    pointer-events: none; overflow: hidden;
+  }
+  .bulb { width: 5px; height: 5px; border-radius: 99px; animation: twinkle 2.4s infinite ease-in-out; }
+  .bulb:nth-child(4n+1) { background: var(--rose); box-shadow: 0 0 8px var(--rose); }
+  .bulb:nth-child(4n+2) { background: var(--emerald); box-shadow: 0 0 8px var(--emerald); animation-delay: 0.6s; }
+  .bulb:nth-child(4n+3) { background: var(--gold); box-shadow: 0 0 8px var(--gold); animation-delay: 1.2s; }
+  .bulb:nth-child(4n) { background: #f8fafc; box-shadow: 0 0 8px #f8fafc; animation-delay: 1.8s; }
+  @keyframes twinkle { 0%, 100% { opacity: 0.95; } 50% { opacity: 0.25; } }
+
+  /* Maintenance Banner */
+  .maint-banner {
+    position: relative; z-index: 90;
+    background: linear-gradient(90deg, rgba(245, 158, 11, 0.16), rgba(244, 63, 94, 0.1), rgba(245, 158, 11, 0.16));
+    border-bottom: 1px solid rgba(245, 158, 11, 0.38);
+    padding: 10px 0; font-size: 13px; color: #fde68a;
+  }
+  .maint-in { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+  .maint-in a { text-decoration: underline; color: #fef08a; font-weight: 600; }
+
+  /* Mobile Drawer */
+  .drawer-backdrop {
+    position: fixed; inset: 0; z-index: 200;
+    background: rgba(0, 0, 0, 0.72); backdrop-filter: blur(4px);
+  }
+  .drawer {
+    position: fixed; top: 0; right: 0; bottom: 0; z-index: 210;
+    width: min(320px, 88vw); background: #0e0e13;
+    border-left: 1px solid var(--border-strong);
+    padding: 18px; display: flex; flex-direction: column; gap: 8px;
+    overflow-y: auto; transform: translateX(100%);
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .drawer.open { transform: translateX(0); }
+  .drawer-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+  .drawer-sec { font-family: var(--mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--dim); margin: 6px 0 2px 4px; }
+  .drawer-link { display: flex; align-items: center; justify-content: space-between; padding: 9px 12px; border-radius: 10px; font-size: 13.5px; color: var(--muted); }
+  .drawer-link:hover, .drawer-link.active { background: rgba(255, 255, 255, 0.08); color: var(--text); }
+  .lang-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .lang-chip { padding: 8px; border-radius: 9px; border: 1px solid var(--border); background: var(--bg-elevated); font-size: 12px; font-weight: 600; color: var(--muted); }
+  .lang-chip.active { border-color: var(--indigo); background: var(--indigo-soft); color: #fff; }
+
+  /* Main & Strict Route Isolation */
+  main { position: relative; z-index: 20; padding-bottom: 64px; min-height: 70vh; }
+  .page-view { display: none; }
+  .page-view.active { display: block; animation: pageIn 0.22s ease; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes pageIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Buttons, Badges & Cards */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    padding: 10px 16px; border-radius: 10px; font-size: 13.5px; font-weight: 600;
+    border: 1px solid transparent; transition: 0.16s; white-space: nowrap;
+  }
+  .btn-sm { padding: 7px 12px; font-size: 12px; border-radius: 8px; }
+  .btn-primary { background: linear-gradient(135deg, var(--blurple), var(--indigo)); color: #fff; box-shadow: 0 8px 22px rgba(88, 101, 242, 0.28); }
+  .btn-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  .btn-surface { background: var(--surface); color: var(--text); border-color: var(--border-strong); }
+  .btn-surface:hover { background: var(--surface-hover); }
+  .btn-ghost { background: transparent; color: var(--muted); border-color: var(--border); }
+  .btn-ghost:hover { color: var(--text); background: rgba(255, 255, 255, 0.05); }
+  .btn-rose { background: var(--rose-soft); color: #fda4af; border-color: rgba(244, 63, 94, 0.4); }
+  .btn-emerald { background: var(--emerald-soft); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.4); }
+
+  .card {
+    position: relative; background: var(--card);
+    border: 1px solid var(--border); border-radius: var(--radius); padding: 20px;
+    overflow: hidden;
+  }
+  .card-accent::before {
+    content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, var(--indigo), var(--emerald), var(--gold));
+    opacity: 0.72;
+  }
+  .corner-ornament { position: absolute; top: 10px; right: 12px; pointer-events: none; opacity: 0.72; }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 9px; border-radius: 999px; font-family: var(--mono);
+    font-size: 10.5px; font-weight: 600;
+    border: 1px solid var(--border); background: rgba(255, 255, 255, 0.05); color: var(--muted);
+  }
+  .b-em { color: #34d399; border-color: rgba(16, 185, 129, 0.35); background: var(--emerald-soft); }
+  .b-am { color: #fbbf24; border-color: rgba(245, 158, 11, 0.35); background: var(--amber-soft); }
+  .b-ro { color: #fda4af; border-color: rgba(244, 63, 94, 0.38); background: var(--rose-soft); }
+  .b-in { color: #a5b4fc; border-color: rgba(99, 102, 241, 0.4); background: var(--indigo-soft); }
+
+  .pulse-dot { width: 8px; height: 8px; border-radius: 99px; background: var(--emerald); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65); animation: pulseEm 2s infinite; display: inline-block; }
+  .pulse-dot.off { background: var(--rose); box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.65); animation: pulseRo 1.6s infinite; }
+  @keyframes pulseEm { 0% { box-shadow: 0 0 0 0 rgba(16,185,129,0.6); } 70% { box-shadow: 0 0 0 7px rgba(16,185,129,0); } 100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); } }
+  @keyframes pulseRo { 0% { box-shadow: 0 0 0 0 rgba(244,63,94,0.65); } 70% { box-shadow: 0 0 0 7px rgba(244,63,94,0); } 100% { box-shadow: 0 0 0 0 rgba(244,63,94,0); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinning { display: inline-block; animation: spin 0.7s linear infinite; }
+
+  /* Hero */
+  .hero { padding: 40px 0 28px; display: grid; grid-template-columns: 1fr; gap: 26px; align-items: center; }
+  @media (min-width: 980px) { .hero { grid-template-columns: 1.05fr 0.95fr; padding: 54px 0 36px; } }
+  .announce {
+    display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding: 6px 13px; border-radius: 999px; font-size: 12px; font-weight: 500;
+    background: rgba(255, 255, 255, 0.045); border: 1px solid var(--border-strong); margin-bottom: 16px;
+  }
+  .announce:hover { border-color: rgba(129, 140, 248, 0.55); background: var(--indigo-soft); }
+  .hero h1 { font-size: clamp(32px, 5.8vw, 50px); font-weight: 800; letter-spacing: -0.038em; line-height: 1.08; margin-bottom: 14px; }
+  .hero h1 .grad { background: linear-gradient(135deg, #fff 10%, #a5b4fc 56%, #34d399 100%); -webkit-background-clip: text; color: transparent; }
+  .hero-sub { color: var(--muted); font-size: 15.5px; max-width: 540px; margin-bottom: 22px; }
+  .cta-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+  .hero-meta { font-family: var(--mono); font-size: 11.5px; color: var(--dim); }
+
+  /* Grids */
+  .stats-strip { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 12px 0 34px; }
+  @media (min-width: 680px) { .stats-strip { grid-template-columns: repeat(4, 1fr); } }
+  .stat-tile { background: var(--card); border: 1px solid var(--border); border-radius: 13px; padding: 15px; transition: 0.16s; }
+  .stat-tile:hover { border-color: rgba(99, 102, 241, 0.45); }
+  .stat-k { font-family: var(--mono); font-size: 10.5px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.05em; }
+  .stat-v { font-family: var(--mono); font-size: 20px; font-weight: 800; margin-top: 4px; }
+
+  .sec-head { margin: 36px 0 16px; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px; }
+  .sec-head h2 { font-size: 22px; font-weight: 800; letter-spacing: -0.025em; }
+  .sec-head p { color: var(--muted); font-size: 13.5px; }
+
+  .bento-2 { display: grid; grid-template-columns: 1fr; gap: 14px; }
+  @media (min-width: 720px) { .bento-2 { grid-template-columns: repeat(2, 1fr); } }
+  .bento-3 { display: grid; grid-template-columns: 1fr; gap: 14px; }
+  @media (min-width: 720px) { .bento-3 { grid-template-columns: repeat(2, 1fr); } }
+  @media (min-width: 1024px) { .bento-3 { grid-template-columns: repeat(3, 1fr); } }
+  .bento-4 { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  @media (min-width: 640px) { .bento-4 { grid-template-columns: repeat(2, 1fr); } }
+  @media (min-width: 980px) { .bento-4 { grid-template-columns: repeat(4, 1fr); } }
+
+  .feat-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; font-size: 13px; color: var(--muted); }
+  .feat-list li::before { content: "▸ "; color: var(--emerald); font-weight: 700; }
+  .step-num { width: 28px; height: 28px; border-radius: 8px; background: var(--indigo-soft); border: 1px solid rgba(99, 102, 241, 0.4); color: #a5b4fc; font-family: var(--mono); font-size: 12px; font-weight: 700; display: grid; place-items: center; margin-bottom: 10px; }
+
+  /* Showcase Tabs & Discord Mockups */
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .tab-btn { padding: 6px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 600; color: var(--muted); border: 1px solid var(--border); background: rgba(255, 255, 255, 0.03); }
+  .tab-btn.active { color: #fff; background: var(--indigo-soft); border-color: rgba(99, 102, 241, 0.5); }
+  .sc-panel { display: none; }
+  .sc-panel.active { display: block; animation: fadeIn 0.2s ease; }
+  .dc-box { background: #1a1c22; border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 13px; padding: 15px; }
+  .dc-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .dc-av { position: relative; width: 34px; height: 34px; border-radius: 99px; background: var(--blurple); display: grid; place-items: center; flex-shrink: 0; }
+  .dc-tag { font-family: var(--mono); font-size: 9px; font-weight: 700; background: var(--blurple); color: #fff; padding: 1px 5px; border-radius: 4px; margin-left: 4px; }
+  .dc-embed { background: #23262f; border-left: 3px solid var(--blurple); border-radius: 5px; padding: 12px; font-size: 12.5px; }
+  .dc-embed.em-ro { border-left-color: var(--rose); }
+  .dc-embed.em-em { border-left-color: var(--emerald); margin-top: 8px; }
+  .dc-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .dc-k { font-family: var(--mono); font-size: 10px; color: var(--dim); text-transform: uppercase; }
+  .dc-btn { padding: 5px 11px; border-radius: 5px; font-size: 11.5px; font-weight: 600; background: #363a47; color: #f4f4f5; border: 1px solid rgba(255, 255, 255, 0.08); }
+  .dc-btn.primary { background: var(--blurple); }
+
+  /* Music Controls */
+  .prog { height: 6px; border-radius: 99px; background: rgba(255, 255, 255, 0.1); overflow: hidden; margin: 10px 0 6px; }
+  .prog-fill { height: 100%; background: linear-gradient(90deg, var(--indigo), var(--emerald)); border-radius: 99px; transition: width 0.35s linear; }
+  .time-row { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 11px; color: var(--muted); margin-bottom: 10px; }
+  .ctrl-row { display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .ctrl { width: 34px; height: 34px; border-radius: 9px; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--border); display: grid; place-items: center; color: var(--muted); }
+  .ctrl.on { color: #fff; background: var(--indigo-soft); border-color: rgba(99, 102, 241, 0.5); }
+  .ctrl-play { width: 42px; height: 42px; background: var(--blurple); color: #fff; border: 0; border-radius: 11px; }
+
+  /* Page Hero & Toolbars */
+  .page-hero { padding: 34px 0 22px; border-bottom: 1px solid var(--border); margin-bottom: 24px; }
+  .crumb { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11.5px; color: var(--dim); margin-bottom: 10px; }
+  .crumb a:hover { color: var(--text); }
+  .page-hero h1 { font-size: clamp(26px, 4.5vw, 38px); font-weight: 800; letter-spacing: -0.03em; margin: 10px 0 8px; }
+  .page-hero p { color: var(--muted); max-width: 700px; font-size: 14.5px; }
+  .hero-flex { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px; }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+  .input, .select, .textarea { background: var(--bg-elevated); border: 1px solid var(--border-strong); border-radius: 10px; padding: 9px 12px; font-size: 13px; outline: none; width: 100%; }
+  .input:focus, .select:focus, .textarea:focus { border-color: var(--indigo); }
+  .search-wrap { flex: 1; min-width: 210px; }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill { padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid var(--border); background: var(--bg-elevated); color: var(--muted); }
+  .pill:hover, .pill.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+
+  /* Tables */
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 14px; background: var(--card); -webkit-overflow-scrolling: touch; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 680px; }
+  th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid var(--border); }
+  th { font-family: var(--mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--dim); background: rgba(255, 255, 255, 0.02); }
+  tr:last-child td { border-bottom: 0; }
+  tr:hover td { background: rgba(255, 255, 255, 0.015); }
+
+  /* #uptime Specific Components */
+  .kpi-7 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px; }
+  @media (min-width: 680px) { .kpi-7 { grid-template-columns: repeat(4, 1fr); } }
+  @media (min-width: 1100px) { .kpi-7 { grid-template-columns: repeat(7, 1fr); } }
+  .kpi-7 .stat-v { font-size: 16px; }
+
+  .arch-callout {
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.08), rgba(99, 102, 241, 0.08));
+    border: 1px solid rgba(245, 158, 11, 0.3);
+    border-radius: var(--radius); padding: 18px; margin-bottom: 26px;
+  }
+  .arch-flow {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px;
+  }
+  .arch-node {
+    flex: 1; min-width: 180px; background: var(--bg-elevated); border: 1px solid var(--border-strong);
+    border-radius: 10px; padding: 11px 13px; font-size: 12.5px;
+  }
+  .arch-node strong { display: block; font-size: 12.5px; margin-bottom: 2px; }
+  .arch-arrow { color: var(--amber); font-family: var(--mono); font-weight: 700; display: none; }
+  @media (min-width: 720px) { .arch-arrow { display: inline-block; } }
+
+  /* Sparklines */
+  .spark { display: flex; align-items: flex-end; gap: 3px; height: 28px; margin-top: 10px; }
+  .spark span { flex: 1; border-radius: 2px 2px 0 0; background: var(--emerald); opacity: 0.8; }
+  .spark.off span { background: var(--rose); opacity: 0.65; }
+
+  /* Incident Timeline Card */
+  .inc-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; margin-bottom: 12px; scroll-margin-top: 86px; }
+  .inc-timeline { margin-top: 14px; padding-left: 18px; border-left: 2px solid var(--border-strong); display: flex; flex-direction: column; gap: 12px; }
+  .inc-step { position: relative; }
+  .inc-step::before {
+    content: ""; position: absolute; left: -24px; top: 5px;
+    width: 10px; height: 10px; border-radius: 99px; background: var(--emerald);
+  }
+  .inc-step.err::before { background: var(--rose); }
+  .inc-step.warn::before { background: var(--amber); }
+
+  /* Toggle Switch */
+  .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .switch-row:last-child { border-bottom: 0; }
+  .switch {
+    position: relative; width: 42px; height: 24px; border-radius: 99px;
+    background: #27272a; border: 1px solid var(--border-strong); flex-shrink: 0; transition: 0.2s;
+  }
+  .switch::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px;
+    border-radius: 99px; background: #a1a1aa; transition: 0.2s;
+  }
+  .switch.on { background: var(--emerald-soft); border-color: rgba(16, 185, 129, 0.5); }
+  .switch.on::after { left: 20px; background: var(--emerald); }
+
+  /* Public Status Browser Mockup */
+  .browser-frame {
+    background: #0e0e12; border: 1px solid var(--border-strong);
+    border-radius: 14px; overflow: hidden;
+  }
+  .browser-bar {
+    background: #18181f; border-bottom: 1px solid var(--border);
+    padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .browser-dots { display: flex; gap: 6px; }
+  .browser-dots span { width: 10px; height: 10px; border-radius: 99px; background: #3f3f46; }
+  .browser-url {
+    flex: 1; min-width: 180px; max-width: 420px;
+    background: var(--bg); border: 1px solid var(--border); border-radius: 7px;
+    padding: 4px 10px; font-family: var(--mono); font-size: 12px; color: var(--muted);
+  }
+  .pub-body { padding: 20px; }
+  .pub-banner {
+    padding: 14px 18px; border-radius: 11px; font-weight: 700; font-size: 15px;
+    background: var(--emerald-soft); border: 1px solid rgba(16, 185, 129, 0.35); color: #34d399;
+    display: flex; align-items: center; gap: 10px; margin: 12px 0 16px;
+  }
+  .pub-banner.outage { background: var(--rose-soft); border-color: rgba(244, 63, 94, 0.4); color: #fda4af; }
+  .svc-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 12px 0; border-bottom: 1px solid var(--border); font-size: 13.5px;
+  }
+  .svc-row:last-child { border-bottom: 0; }
+
+  /* Uptime Strip */
+  .uptime-strip { display: flex; gap: 2px; height: 32px; align-items: stretch; margin: 12px 0 8px; }
+  .u-bar { flex: 1; border-radius: 3px; background: var(--emerald); opacity: 0.85; cursor: pointer; min-width: 1px; }
+  .u-bar.warn { background: var(--amber); }
+  .u-bar.down { background: var(--rose); }
+  .u-bar:hover { opacity: 1; transform: scaleY(1.16); }
+
+  /* Shared subpage helpers */
+  .kpi-6 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px; }
+  @media (min-width: 640px) { .kpi-6 { grid-template-columns: repeat(3, 1fr); } }
+  @media (min-width: 980px) { .kpi-6 { grid-template-columns: repeat(6, 1fr); } }
+  .chart-box { width: 100%; height: 185px; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 12px; padding: 10px; margin-top: 10px; }
+  .shard-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  @media (min-width: 680px) { .shard-grid { grid-template-columns: repeat(4, 1fr); } }
+  .shard { padding: 13px; border-radius: 12px; background: var(--bg-elevated); border: 1px solid var(--border); }
+  .check-item { display: flex; align-items: flex-start; gap: 12px; padding: 12px; border-radius: 11px; border: 1px solid var(--border); background: var(--bg-elevated); cursor: pointer; }
+  .check-item input { width: 18px; height: 18px; accent-color: var(--emerald); margin-top: 2px; flex-shrink: 0; }
+  .check-item.done { opacity: 0.7; }
+  .check-item.done strong { text-decoration: line-through; color: var(--muted); }
+  .acc { border: 1px solid var(--border); border-radius: 12px; background: var(--card); overflow: hidden; }
+  .acc-btn { width: 100%; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; font-size: 14px; font-weight: 600; }
+  .acc-body { display: none; padding: 12px 16px 15px; border-top: 1px solid var(--border); font-size: 13.5px; color: var(--muted); }
+  .acc.open .acc-body { display: block; }
+  .two-col { display: grid; grid-template-columns: 1fr; gap: 20px; align-items: start; }
+  @media (min-width: 960px) { .two-col { grid-template-columns: 240px 1fr; } .side-card { position: sticky; top: 84px; } }
+  .idx-btn { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border-radius: 9px; font-size: 12.5px; color: var(--muted); text-align: left; }
+  .idx-btn:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
+  .legal-prose h2 { font-size: 18px; font-weight: 700; margin: 20px 0 8px; scroll-margin-top: 86px; }
+  .legal-prose h2:first-child { margin-top: 0; }
+  .legal-prose p { font-size: 14px; color: var(--muted); margin-bottom: 10px; }
+  .callout-note { margin-top: 14px; padding: 12px 14px; border-radius: 10px; font-size: 12.5px; border: 1px solid rgba(245, 158, 11, 0.35); background: var(--amber-soft); color: #fde68a; }
+  .cmd-slash { font-family: var(--mono); font-size: 12.5px; font-weight: 700; color: #a5b4fc; }
+  .cmd-prefix { font-family: var(--mono); font-size: 11px; color: var(--muted); background: rgba(255, 255, 255, 0.06); padding: 2px 6px; border-radius: 5px; }
+  .mon-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+  .mon-row:last-child { border-bottom: 0; }
+  .mini-bars { display: flex; gap: 2px; align-items: center; }
+  .mbar { width: 4px; height: 14px; border-radius: 2px; background: var(--emerald); }
+  .mbar.warn { background: var(--amber); }
+  .mbar.down { background: var(--rose); }
+  .react-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+  .react-btn { padding: 4px 10px; border-radius: 999px; font-family: var(--mono); font-size: 11.5px; border: 1px solid var(--border); background: var(--bg-elevated); color: var(--muted); }
+  .react-btn.on { border-color: var(--indigo); background: var(--indigo-soft); color: #fff; }
+
+  /* Footer */
+  .footer { position: relative; z-index: 20; border-top: 1px solid var(--border); background: #0a0a0e; padding: 40px 0 24px; }
+  .foot-grid { display: grid; grid-template-columns: 1fr; gap: 26px; margin-bottom: 24px; }
+  @media (min-width: 640px) { .foot-grid { grid-template-columns: 2fr 1fr 1fr; } }
+  @media (min-width: 980px) { .foot-grid { grid-template-columns: 2fr 1fr 1fr 1fr; } }
+  .foot-h { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text); margin-bottom: 10px; }
+  .foot-ul { display: flex; flex-direction: column; gap: 7px; font-size: 13px; color: var(--muted); }
+  .foot-ul a:hover, .foot-ul button:hover { color: var(--text); }
+  .foot-bot { padding-top: 18px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--dim); }
+
+  /* Modals, Tooltip & Toast */
+  .modal-bg {
+    position: fixed; inset: 0; z-index: 250;
+    background: rgba(0, 0, 0, 0.78); backdrop-filter: blur(5px);
+    display: flex; align-items: center; justify-content: center; padding: 16px;
+  }
+  .modal {
+    width: 100%; max-width: 640px; max-height: 88vh; overflow-y: auto;
+    background: var(--surface); border: 1px solid var(--border-strong);
+    border-radius: 16px; padding: 22px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+  }
+  .tooltip {
+    position: fixed; z-index: 280; pointer-events: none;
+    background: #1d1e28; border: 1px solid var(--border-strong);
+    border-radius: 8px; padding: 6px 10px; font-family: var(--mono); font-size: 11px; color: var(--text);
+  }
+  .toast {
+    position: fixed; left: 50%; bottom: 22px; z-index: 300;
+    transform: translateX(-50%) translateY(18px); opacity: 0; pointer-events: none;
+    background: #1d1e28; border: 1px solid rgba(99, 102, 241, 0.5);
+    color: #fff; padding: 10px 16px; border-radius: 999px;
+    font-size: 12.5px; font-weight: 600; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+    transition: 0.2s ease; max-width: 92vw; text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body data-christmas="on">
+
+<!-- Decorative Background -->
+<div class="bg-fx" aria-hidden="true">
+  <div class="bg-grid"></div>
+  <div class="glow glow-indigo"></div>
+  <div class="glow glow-rose"></div>
+  <div class="glow glow-emerald"></div>
+</div>
+<canvas id="snow-canvas" aria-hidden="true"></canvas>
+
+<!-- Sticky Navbar -->
+<header class="navbar">
+  <div class="wrap nav-in">
+    <a href="#home" data-route="home" class="brand">
+      <span class="logo-box"><img class="logo-img" src="https://i.ibb.co.com/3mbm6LTB/20cacee1d7036dc7848d147689c6f906.png" alt="" onload="this.parentNode.classList.add('has-img')" onerror="this.remove()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        <svg class="santa-hat xmas-only" viewBox="0 0 32 32" fill="none"><path d="M5 22C7 10 15 5 26 9c-2 4-5 7-4 13H5z" fill="#f43f5e"/><circle cx="27" cy="10" r="3.2" fill="#f8fafc"/><rect x="3" y="20" width="21" height="4.5" rx="2.2" fill="#f8fafc"/></svg>
+      </span>
+      <span class="cfg-botname">Bot Downtime</span>
+    </a>
+
+    <nav class="nav-links" aria-label="Main">
+      <a href="#home" data-route="home" data-nav="home" class="nav-link" data-i18n="nav.home">Home</a>
+      <a href="#uptime" data-route="uptime" data-nav="uptime" class="nav-link"><span data-i18n="nav.uptime">Uptime &amp; Incidents</span><span class="dot-live" id="nav-uptime-dot"></span></a>
+      <a href="#guide" data-route="guide" data-nav="guide" class="nav-link" data-i18n="nav.guide">Guide</a>
+      <a href="#commands" data-route="commands" data-nav="commands" class="nav-link" data-i18n="nav.commands">Commands</a>
+      <a href="#faq" data-route="faq" data-nav="faq" class="nav-link" data-i18n="nav.faq">FAQ</a>
+      <a href="#patchnotes" data-route="patchnotes" data-nav="patchnotes" class="nav-link"><span data-i18n="nav.patchnotes">Patch Notes</span><span class="dot-gold"></span></a>
+      <div class="dd" id="dd-legal">
+        <button type="button" class="nav-link" data-action="toggle-legal"><span data-i18n="nav.legal">Legal</span> ▾</button>
+        <div class="dd-menu">
+          <a href="#privacy" data-route="privacy" class="dd-item" data-i18n="legal.privacy">Privacy Policy</a>
+          <a href="#terms" data-route="terms" class="dd-item" data-i18n="legal.terms">Terms of Service</a>
+          <a href="#cookies" data-route="cookies" class="dd-item" data-i18n="legal.cookies">Cookie &amp; Retention</a>
+          <a href="#guidelines" data-route="guidelines" class="dd-item" data-i18n="legal.guidelines">Community Guidelines</a>
+        </div>
+      </div>
+    </nav>
+
+    <div class="nav-actions">
+      <button type="button" class="pill-ctrl pill-xmas desk-only" data-action="toggle-xmas"><span class="xmas-label">Natal: ON</span></button>
+      <div class="dd desk-only hidden" id="dd-lang">
+        <button type="button" class="pill-ctrl" data-action="toggle-lang"><span id="lang-cur">ID</span> ▾</button>
+        <div class="dd-menu" style="min-width:145px">
+          <button type="button" class="dd-item" data-lang="id">Indonesia <span>ID</span></button>
+          <button type="button" class="dd-item" data-lang="en">English <span>EN</span></button>
+          <button type="button" class="dd-item" data-lang="es">Español <span>ES</span></button>
+          <button type="button" class="dd-item" data-lang="ja">日本語 <span>JA</span></button>
+        </div>
+      </div>
+      <button type="button" class="burger" data-action="open-drawer" aria-label="Menu">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="fairy xmas-only" aria-hidden="true">
+    <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
+    <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
+    <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
+  </div>
+</header>
+
+<!-- Maintenance Notice Banner -->
+<div class="maint-banner hidden" id="maint-banner" role="status">
+  <div class="wrap maint-in">
+    <div>
+      <strong>⚠ <span data-i18n="maint.title">Maintenance</span></strong> —
+      <span data-i18n="maint.msg">The bot is temporarily closed. Monitoring and alerts are paused until it is back.</span>
+      <a class="cfg-support" href="https://discord.gg/VhWpAvDsGE" target="_blank" rel="noopener" data-i18n="maint.support">Cek Support Server →</a>
+    </div>
+    <button type="button" class="pill-ctrl" data-action="toggle-maint" data-i18n="maint.dismiss">Tutup</button>
+  </div>
+</div>
+
+<!-- Mobile Slide-out Drawer -->
+<div class="drawer-backdrop hidden" id="drawer-backdrop" data-action="close-drawer"></div>
+<aside class="drawer" id="drawer" aria-label="Mobile Navigation">
+  <div class="drawer-head">
+    <strong class="cfg-botname">Bot Downtime</strong>
+    <button type="button" class="burger" data-action="close-drawer" aria-label="Close">✕</button>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr;gap:8px">
+    <button type="button" class="pill-ctrl pill-xmas" style="justify-content:center" data-action="toggle-xmas"><span class="xmas-label">Natal: ON</span></button>
+  </div>
+  <div class="drawer-sec hidden" data-i18n="drawer.lang">Language</div>
+  <div class="lang-grid hidden">
+    <button type="button" class="lang-chip" data-lang="id">ID · Indo</button>
+    <button type="button" class="lang-chip" data-lang="en">EN · Eng</button>
+    <button type="button" class="lang-chip" data-lang="es">ES · Esp</button>
+    <button type="button" class="lang-chip" data-lang="ja">JA · 日本語</button>
+  </div>
+  <div class="drawer-sec" data-i18n="drawer.nav">Navigasi</div>
+  <a href="#home" data-route="home" class="drawer-link" data-i18n="nav.home">Home</a>
+  <a href="#uptime" data-route="uptime" class="drawer-link"><span data-i18n="nav.uptime">Uptime &amp; Incidents</span><span class="badge b-am">DEMO</span></a>
+  <a href="#guide" data-route="guide" class="drawer-link" data-i18n="nav.guide">Guide</a>
+  <a href="#commands" data-route="commands" class="drawer-link" data-i18n="nav.commands">Commands</a>
+  <a href="#faq" data-route="faq" class="drawer-link" data-i18n="nav.faq">FAQ</a>
+  <a href="#patchnotes" data-route="patchnotes" class="drawer-link"><span data-i18n="nav.patchnotes">Patch Notes</span><span class="badge b-am">v2026.12</span></a>
+  <div class="drawer-sec" data-i18n="drawer.legal">Legal</div>
+  <a href="#privacy" data-route="privacy" class="drawer-link" data-i18n="legal.privacy">Privacy Policy</a>
+  <a href="#terms" data-route="terms" class="drawer-link" data-i18n="legal.terms">Terms of Service</a>
+  <a href="#cookies" data-route="cookies" class="drawer-link" data-i18n="legal.cookies">Cookie &amp; Retention</a>
+  <a href="#guidelines" data-route="guidelines" class="drawer-link" data-i18n="legal.guidelines">Community Guidelines</a>
+</aside>
+
+<main class="wrap">
+  <!-- PAGE 1: #home -->
+  <section id="page-home" class="page-view active" data-page="home">
+    <div class="hero">
+      <div>
+        <a href="#patchnotes" data-route="patchnotes" class="announce">
+          <span class="xmas-only" style="color:var(--gold)">✦</span>
+          <span data-i18n="hero.badge">Update Desember 2026 • 10 fitur baru</span>
+          <span style="color:#a5b4fc" data-i18n="hero.badgeLink">View Patch Notes →</span>
+        </a>
+        <h1><span class="cfg-botname">Bot Downtime</span><br><span class="grad" data-i18n="hero.title">Know when your bot goes down or comes back up.</span></h1>
+        <p class="hero-sub" data-i18n="hero.sub">A Discord bot that watches other bots and alerts you the moment they go offline or come back. Live status panel, daily and weekly uptime reports, webhooks, and CSV export.</p>
+        <div class="cta-row">
+          <a href="#invite-demo" class="btn btn-primary cfg-invite" data-action="invite-click" data-i18n="hero.invite">Invite Bot</a>
+          <a href="https://discord.gg/VhWpAvDsGE" target="_blank" rel="noopener" class="btn btn-surface cfg-support" data-i18n="hero.support">Support Server</a>
+          <a href="https://top.gg/" target="_blank" rel="noopener" class="btn btn-ghost cfg-vote" data-i18n="hero.vote">Vote top.gg</a>
+        </div>
+        <div class="hero-meta">
+          <a href="#uptime" data-route="uptime" style="color:var(--emerald)">● <span data-i18n="hero.uptimeLink">View the demo dashboard →</span></a>
+        </div>
+      </div>
+
+      <!-- Showcase Tabs -->
+      <div class="card card-accent">
+        <svg class="corner-ornament xmas-only" width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="14" r="3" fill="#f43f5e"/><circle cx="16" cy="12" r="2.5" fill="#f43f5e"/><path d="M12 11c-3-4-8-2-8 2 4 0 6 1 8-2z" fill="#10b981"/></svg>
+        <div class="tabs" id="showcase-tabs">
+          <button type="button" class="tab-btn active" data-sc="alerts" data-i18n="sc.alerts">Alert Offline/Online</button>
+          <button type="button" class="tab-btn" data-sc="panel" data-i18n="sc.panel">Panel Live</button>
+          <button type="button" class="tab-btn" data-sc="report" data-i18n="sc.report">Reports &amp; CSV</button>
+        </div>
+        <div class="sc-panel active" id="sc-alerts">
+          <div class="dc-box">
+            <div class="dc-head">
+              <div class="dc-av"><img class="logo-img" src="https://i.ibb.co.com/3mbm6LTB/20cacee1d7036dc7848d147689c6f906.png" alt="" onload="this.parentNode.classList.add('has-img')" onerror="this.remove()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><svg class="santa-hat xmas-only" viewBox="0 0 32 32" fill="none" style="top:-9px;right:-6px;width:18px;height:18px"><path d="M5 22C7 10 15 5 26 9c-2 4-5 7-4 13H5z" fill="#f43f5e"/><circle cx="27" cy="10" r="3.2" fill="#f8fafc"/><rect x="3" y="20" width="21" height="4.5" rx="2.2" fill="#f8fafc"/></svg></div>
+              <div><strong class="cfg-botname">Bot Downtime</strong><span class="dc-tag">APP</span><div class="mono" style="font-size:10.5px;color:var(--dim)">#bot-alerts · sample view</div></div>
+            </div>
+            <div class="dc-embed em-ro">
+              <strong style="color:#fda4af">🔴 ShopHelper is OFFLINE</strong>
+              <p style="color:#d4d4d8;font-size:12px;margin-top:4px">@ShopHelper just went <strong>down</strong>.</p>
+              <div class="dc-fields">
+                <div><div class="dc-k">Status</div><div class="mono" id="mock-alert-st" style="color:#fda4af">OFFLINE</div></div>
+                <div><div class="dc-k">Was online for</div><div class="mono">2h 14m</div></div>
+              </div>
+              <div style="display:flex;gap:6px;margin-top:10px">
+                <button type="button" class="dc-btn" id="mock-pause-btn" data-action="mock-pause">⏸️ Pause 1h</button>
+                <button type="button" class="dc-btn primary" data-action="mock-check">🔄 Check now</button>
+              </div>
+            </div>
+            <div class="dc-embed em-em">
+              <strong style="color:#34d399">🟢 ShopHelper is ONLINE</strong>
+              <div class="mono" style="font-size:11px;color:#a1a1aa;margin-top:2px">@ShopHelper is back up · Was down for 3m 13s</div>
+            </div>
+          </div>
+        </div>
+        <div class="sc-panel" id="sc-panel"><div class="dc-box" id="mock-panel-rows"></div></div>
+        <div class="sc-panel" id="sc-report">
+          <div class="dc-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+              <strong style="font-size:13px">Weekly uptime report <span class="badge" style="margin-left:6px">sample</span></strong>
+              <button type="button" class="btn btn-primary btn-sm" data-action="download-csv">Sample CSV</button>
+            </div>
+            <div class="dc-fields">
+              <div class="stat-tile" style="padding:10px"><div class="stat-k">Uptime</div><div class="stat-v" style="font-size:18px;color:var(--emerald)">99.8%</div></div>
+              <div class="stat-tile" style="padding:10px"><div class="stat-k">Incidents</div><div class="stat-v" style="font-size:18px">3</div></div>
+              <div class="stat-tile" style="padding:10px"><div class="stat-k">Longest</div><div class="stat-v" style="font-size:18px">5m 20s</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stats Strip -->
+    <div class="stats-strip">
+      <div class="stat-tile"><div class="stat-k">Bots per server</div><div class="stat-v">25</div></div>
+      <div class="stat-tile"><div class="stat-k">Alert webhooks</div><div class="stat-v">7</div></div>
+      <div class="stat-tile"><div class="stat-k">Re-check every</div><div class="stat-v">30 s</div></div>
+      <div class="stat-tile"><div class="stat-k">Default prefix</div><div class="stat-v">?</div></div>
+    </div>
+
+    <!-- Quick Link Card to the demo dashboard -->
+    <a href="#uptime" data-route="uptime" class="card card-accent" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin-bottom:20px">
+      <div>
+        <span class="badge b-am" style="margin-bottom:6px">DEMO · sample data</span>
+        <h3 style="font-size:18px;margin-bottom:4px">Demo Dashboard</h3>
+        <p style="font-size:13.5px;color:var(--muted)">See sample downtime history, incident reports, notifications, and uptime stats. There is a simulate-offline button. Every number on that page is sample data.</p>
+      </div>
+      <span class="btn btn-primary btn-sm">Open Demo →</span>
+    </a>
+
+    <!-- Features 4 Groups -->
+    <div class="sec-head">
+      <div><h2 data-i18n="feat.title">Main Features</h2><p data-i18n="feat.sub">Grouped cleanly: Detection, Alerts, Reports, and Control.</p></div>
+      <a href="#commands" data-route="commands" class="mono" style="font-size:12px;color:#a5b4fc">View Commands →</a>
+    </div>
+    <div class="bento-2">
+      <div class="card"><h3>Detection</h3><ul class="feat-list"><li>Real-time Discord presence, re-checked every 30 seconds</li><li>Health URL (HTTP endpoint check)</li><li>Multi-check confirmation and unstable-bot detection</li></ul></div>
+      <div class="card"><h3>Alerts</h3><ul class="feat-list"><li>Discord channel and webhooks (max 7)</li><li>DMs, role ping, reminders, and escalation</li><li>Pause 1h and Check now buttons on the alert</li></ul></div>
+      <div class="card"><h3>Reports</h3><ul class="feat-list"><li>Live status panel that updates itself</li><li>Daily and weekly reports</li><li>Downtime history export to CSV</li></ul></div>
+      <div class="card"><h3>Control</h3><ul class="feat-list"><li>Pause with auto-resume and daily maintenance windows</li><li>Bot groups: pause several bots at once</li><li>Alerts, panel, and reports in English or Indonesian</li></ul></div>
+    </div>
+
+    <!-- Quick Start 4 Steps -->
+    <div class="sec-head"><div><h2>Getting Started (4 Steps)</h2><p>Monitor your first bot in under a minute.</p></div></div>
+    <div class="bento-4" id="home-steps"></div>
+  </section>
+
+  <!-- PAGE 2: #uptime (NEW DEDICATED DOWNTIME MONITOR PAGE) -->
+  <section id="page-uptime" class="page-view" data-page="uptime">
+    <div class="page-hero">
+      <div class="crumb"><a href="#home" data-route="home" data-i18n="nav.home">Home</a> / <span data-i18n="nav.uptime">Demo Dashboard</span></div>
+      <div class="hero-flex">
+        <div>
+          <span class="badge b-am" id="up-live-badge"><span class="pulse-dot" id="up-pulse-dot"></span> <span id="up-badge-txt">DEMO · sample data</span></span>
+          <h1 data-i18n="uptime.title">Demo Dashboard</h1>
+          <p data-i18n="uptime.sub">Simulasi tampilan: riwayat downtime, komponen, laporan insiden, dan notifikasi. Semua angka di halaman ini adalah contoh, bukan status real bot.</p>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
+          <button type="button" class="btn btn-rose btn-sm" id="btn-sim-offline" data-action="sim-toggle">⚡ Simulate Offline</button>
+          <button type="button" class="btn btn-surface btn-sm" data-action="manual-check"><span id="check-spin">↻</span> Simulate Check</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1. Overview (7 KPI Stat Cards) -->
+    <div class="callout-note" style="margin:0 0 16px">This page is only a <strong>visual demo</strong>. The numbers, dates, and incidents here are sample data. The Simulate Offline button only changes the view in your browser, it never touches the bot.</div>
+    <div class="sec-head" style="margin-top:8px"><div><h2>1. Overview</h2><p class="mono" style="font-size:12px" id="up-clock">20 Des 2026 · 10:59:12 WIB</p></div></div>
+    <div class="kpi-7">
+      <div class="stat-tile"><div class="stat-k">Current Status</div><div class="stat-v" id="ov-status" style="color:var(--emerald)">Online</div></div>
+      <div class="stat-tile"><div class="stat-k" id="ov-up-lbl">Current Uptime</div><div class="stat-v" id="ov-uptime">00d 12h 29m</div></div>
+      <div class="stat-tile"><div class="stat-k">Total Downtime</div><div class="stat-v" style="color:var(--amber)">14m 28s</div></div>
+      <div class="stat-tile"><div class="stat-k">Last Online</div><div class="stat-v" id="ov-last-on" style="font-size:13px">20 Des, 10:59</div></div>
+      <div class="stat-tile"><div class="stat-k">Last Offline</div><div class="stat-v" id="ov-last-off" style="font-size:13px">20 Des, 10:15</div></div>
+      <div class="stat-tile"><div class="stat-k">Last Gap</div><div class="stat-v" style="font-size:13px">19 Des, 22:30</div></div>
+      <div class="stat-tile"><div class="stat-k">Health URL</div><div class="stat-v" id="ov-resp">34 ms</div></div>
+    </div>
+
+    <!-- How detection works -->
+    <div class="arch-callout">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+        <span class="badge b-am">How it works</span>
+        <strong>How does the bot detect that a bot is offline?</strong>
+      </div>
+      <p style="font-size:13.5px;color:#e4e4e7">The bot reads the target bot's <strong>presence</strong> from Discord in real time and re-checks every 30 seconds. If you set a Health URL, a bot only counts as online when its presence is online <strong>and</strong> the URL responds. If the monitor itself goes down it cannot send alerts, and that period is marked as a gap that does not count toward uptime.</p>
+      <div class="arch-flow">
+        <div class="arch-node"><strong style="color:#fbbf24">Presence &amp; Health URL</strong><span style="color:var(--muted)">real-time + 30s sweep</span></div>
+        <span class="arch-arrow">→</span>
+        <div class="arch-node"><strong style="color:#a5b4fc">Confirmation &amp; Anti-flapping</strong><span style="color:var(--muted)">N checks in a row</span></div>
+        <span class="arch-arrow">→</span>
+        <div class="arch-node"><strong style="color:#34d399">Alert</strong><span style="color:var(--muted)">Channel, Webhook &amp; DM</span></div>
+      </div>
+    </div>
+
+    <!-- 2. Downtime History -->
+    <div class="sec-head">
+      <div><h2>2. Downtime History</h2><p>Sample history of when a bot was down, with cause and incident status.</p></div>
+      <button type="button" class="btn btn-primary btn-sm" data-action="export-downtime-csv">↓ Export CSV</button>
+    </div>
+    <div class="toolbar">
+      <div class="search-wrap"><input id="dt-search" class="input mono" placeholder="Search cause, date, or #DEMO..."></div>
+      <div class="pills" id="dt-pills">
+        <button type="button" class="pill active" data-dt-f="all">All</button>
+        <button type="button" class="pill" data-dt-f="Resolved">Resolved</button>
+        <button type="button" class="pill" data-dt-f="Investigating">Investigating</button>
+        <button type="button" class="pill" data-dt-f="Maintenance">Maintenance</button>
+      </div>
+    </div>
+    <div class="table-wrap" style="margin-bottom:12px">
+      <table>
+        <thead><tr><th>Date</th><th>Went Offline</th><th>Back Online</th><th>Duration</th><th>Cause</th><th>Incident Status</th></tr></thead>
+        <tbody id="dt-tbody"></tbody>
+      </table>
+    </div>
+
+    <!-- 3. Live Monitoring (6 Cards) -->
+    <div class="sec-head"><div><h2>3. Live Monitoring</h2><p>Six sample components that react when Simulate Offline is active.</p></div></div>
+    <div class="bento-3" id="live-mon-grid"></div>
+
+    <!-- 4. Incident Reports -->
+    <div class="sec-head"><div><h2>4. Incident Reports</h2><p>Sample incident reports with a chronological timeline and direct links.</p></div></div>
+    <div id="incident-list"></div>
+
+    <!-- 5. Notifications -->
+    <div class="sec-head"><div><h2>5. Notifications</h2><p>Sample alert types and destinations. In Discord, set them with the channel, webhook, dm, and reminder commands.</p></div></div>
+    <div class="bento-2">
+      <div class="card">
+        <h3 style="margin-bottom:8px">Jenis Alert</h3>
+        <div id="notif-triggers"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-bottom:8px">Tujuan Alert</h3>
+        <div id="notif-channels"></div>
+      </div>
+    </div>
+
+    <!-- 7. Bonus: Uptime Statistics -->
+    <div class="sec-head"><div><h2>6. Uptime Statistics</h2><p>Sample availability percentages by time period.</p></div></div>
+    <div class="card">
+      <div class="table-wrap" style="border:0;background:transparent">
+        <table style="min-width:460px">
+          <thead><tr><th>Periode</th><th>Statistik</th><th style="width:50%">Bar Visual</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Last 24 Hours</strong></td><td class="mono" style="color:var(--emerald)">99.9%</td><td><div class="prog" style="margin:0"><div class="prog-fill" style="width:99.9%"></div></div></td></tr>
+            <tr><td><strong>Last 7 Days</strong></td><td class="mono" style="color:var(--emerald)">99.5%</td><td><div class="prog" style="margin:0"><div class="prog-fill" style="width:99.5%"></div></div></td></tr>
+            <tr><td><strong>Last 30 Days</strong></td><td class="mono" style="color:var(--emerald)">99.8%</td><td><div class="prog" style="margin:0"><div class="prog-fill" style="width:99.8%"></div></div></td></tr>
+            <tr><td><strong>Last 90 Days</strong></td><td class="mono" style="color:var(--emerald)">99.7%</td><td><div class="prog" style="margin:0"><div class="prog-fill" style="width:99.7%"></div></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="font-size:12px;color:var(--dim);margin-top:12px">The numbers and bars above are sample data only. Real uptime is in the status panel and the <code>stats</code> command in Discord.</p>
+      <div class="uptime-strip" id="uptime-90-strip"></div>
+      <div class="mono" style="display:flex;justify-content:space-between;font-size:11px;color:var(--dim)"><span>90 days ago</span><span>Today</span></div>
+    </div>
+  </section>
+
+  <!-- PAGE 4: #guide -->
+  <section id="page-guide" class="page-view" data-page="guide">
+    <div class="page-hero">
+      <div class="crumb"><a href="#home" data-route="home">Home</a> / Guide</div>
+      <h1>Monitoring Setup Guide</h1>
+      <p>Tick each step to set up Bot Downtime in your Discord server.</p>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><strong>Setup Progress</strong><span class="badge b-em mono" id="guide-pct">0%</span></div>
+      <div class="prog" style="height:8px"><div class="prog-fill" id="guide-bar" style="width:0%"></div></div>
+      <div id="guide-list" style="display:flex;flex-direction:column;gap:10px;margin-top:16px"></div>
+    </div>
+  </section>
+
+  <!-- PAGE 5: #commands -->
+  <section id="page-commands" class="page-view" data-page="commands">
+    <div class="page-hero">
+      <div class="crumb"><a href="#home" data-route="home">Home</a> / Commands</div>
+      <div class="hero-flex">
+        <div><h1>Command List (<span id="cmd-count">0</span>)</h1><p>Slash (/) and prefix (?) versions, grouped into Setup, Info, Advanced, Maintenance, and Bot. Admin = Manage Server permission.</p></div>
+        <div style="display:flex;gap:8px"><button type="button" class="btn btn-surface btn-sm" data-action="cmd-cards">Cards</button><button type="button" class="btn btn-surface btn-sm" data-action="cmd-table">Table</button></div>
+      </div>
+    </div>
+    <div class="toolbar">
+      <div class="search-wrap"><input id="cmd-search" class="input mono" placeholder="Cari /monitor, ?check, ?pause..."></div>
+      <select id="cmd-perm" class="select" style="width:auto;min-width:130px"><option value="all">All Permissions</option><option value="Member">Member</option><option value="Admin">Admin</option></select>
+    </div>
+    <div class="pills" id="cmd-pills" style="margin-bottom:14px"></div>
+    <div id="cmd-container"></div>
+  </section>
+
+  <!-- PAGE 6: #faq -->
+  <section id="page-faq" class="page-view" data-page="faq">
+    <div class="page-hero">
+      <div class="crumb"><a href="#home" data-route="home">Home</a> / FAQ</div>
+      <div class="hero-flex">
+        <div><h1>FAQ &amp; Troubleshooting</h1><p><span id="faq-count">0</span> common questions, including missing alerts, channel permissions, and Presence Intent.</p></div>
+        <div style="display:flex;gap:8px"><button type="button" class="btn btn-surface btn-sm" data-action="faq-expand">Expand All</button><button type="button" class="btn btn-surface btn-sm" data-action="faq-collapse">Collapse All</button></div>
+      </div>
+    </div>
+    <div class="toolbar"><div class="search-wrap"><input id="faq-search" class="input" placeholder="Search questions..."></div></div>
+    <div id="faq-list" style="display:flex;flex-direction:column;gap:10px"></div>
+  </section>
+
+  <!-- PAGE 7: #patchnotes -->
+  <section id="page-patchnotes" class="page-view" data-page="patchnotes">
+    <div class="page-hero">
+      <div class="crumb"><a href="#home" data-route="home">Home</a> / Patch Notes</div>
+      <div class="hero-flex">
+        <div><span class="badge b-am">❄ v2026.12.18 • 18 Dec 2026</span><h1>Patch Notes &amp; Changelog</h1><p>Release notes for Bot Downtime. Versions use the release date.</p></div>
+        <a class="btn btn-primary btn-sm cfg-support" href="https://discord.gg/VhWpAvDsGE" target="_blank" rel="noopener">Updates in Support Server</a>
+      </div>
+    </div>
+    <div class="toolbar">
+      <div class="search-wrap"><input id="pn-search" class="input mono" placeholder="Search version or feature..."></div>
+      <button type="button" class="btn btn-surface btn-sm" data-action="pn-expand">Expand All</button>
+      <button type="button" class="btn btn-surface btn-sm" data-action="pn-collapse">Collapse All</button>
+    </div>
+    <div class="two-col">
+      <aside class="card side-card"><div class="mono" style="font-size:10.5px;color:var(--dim);margin-bottom:8px">VERSION INDEX</div><div id="pn-index"></div></aside>
+      <div id="pn-list"></div>
+    </div>
+  </section>
+
+  <!-- PAGES 8–11: Legal -->
+  <section id="page-privacy" class="page-view" data-page="privacy"></section>
+  <section id="page-terms" class="page-view" data-page="terms"></section>
+  <section id="page-cookies" class="page-view" data-page="cookies"></section>
+  <section id="page-guidelines" class="page-view" data-page="guidelines"></section>
+</main>
+
+<!-- Footer -->
+<footer class="footer">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <div class="brand" style="margin-bottom:8px"><span class="logo-box" style="width:28px;height:28px"><img class="logo-img" src="https://i.ibb.co.com/3mbm6LTB/20cacee1d7036dc7848d147689c6f906.png" alt="" onload="this.parentNode.classList.add('has-img')" onerror="this.remove()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></span><span class="cfg-botname">Bot Downtime</span></div>
+        <p style="font-size:13px;color:var(--muted);max-width:290px">Know when your Discord bot goes down or comes back up. Instant alerts, a live panel, and uptime reports.</p>
+      </div>
+      <div><div class="foot-h">Navigation</div><ul class="foot-ul"><li><a href="#home" data-route="home">Home</a></li><li><a href="#uptime" data-route="uptime">Uptime &amp; Incidents</a></li><li><a href="#guide" data-route="guide">Guide</a></li><li><a href="#commands" data-route="commands">Commands</a></li><li><a href="#faq" data-route="faq">FAQ</a></li><li><a href="#patchnotes" data-route="patchnotes">Patch Notes</a></li></ul></div>
+      <div><div class="foot-h">Legal</div><ul class="foot-ul"><li><a href="#privacy" data-route="privacy">Privacy Policy</a></li><li><a href="#terms" data-route="terms">Terms of Service</a></li><li><a href="#cookies" data-route="cookies">Cookie &amp; Retention</a></li><li><a href="#guidelines" data-route="guidelines">Community Guidelines</a></li><li><button type="button" data-action="open-terms">Short Terms</button></li></ul></div>
+      <div><div class="foot-h">Community</div><ul class="foot-ul"><li><a class="cfg-support" href="https://discord.gg/VhWpAvDsGE" target="_blank" rel="noopener">Support Server</a></li><li><a class="cfg-topgg" href="https://top.gg/" target="_blank" rel="noopener">top.gg</a></li><li><a class="cfg-vote" href="https://top.gg/" target="_blank" rel="noopener">Vote</a></li><li><a class="cfg-github" href="https://github.com/" target="_blank" rel="noopener">GitHub</a></li></ul></div>
+    </div>
+    <div class="foot-bot">
+      <span>© 2026 <span class="cfg-botname">Bot Downtime</span>.</span>
+      <div class="pills hidden"><button type="button" class="pill" data-lang="id">ID</button><button type="button" class="pill" data-lang="en">EN</button><button type="button" class="pill" data-lang="es">ES</button><button type="button" class="pill" data-lang="ja">JA</button></div>
+    </div>
+  </div>
+</footer>
+
+<!-- Terms Modal -->
+<div class="modal-bg hidden" id="terms-modal">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><h3>Short Terms</h3><button type="button" class="burger" style="width:32px;height:32px" data-action="close-terms">✕</button></div>
+    <p style="font-size:13.5px;color:var(--muted);margin-bottom:8px">• Use Bot Downtime in line with the Discord ToS, on servers you manage.</p>
+    <p style="font-size:13.5px;color:var(--muted);margin-bottom:8px">• Limits per server: 25 bots, 7 webhooks, 10 DM alert recipients.</p>
+    <p style="font-size:13.5px;color:var(--muted)">• All server data is deleted automatically when the bot is kicked.</p>
+  </div>
+</div>
+
+<div class="tooltip hidden" id="tooltip"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ============================================================
+// CONFIG — Edit values here
+// ============================================================
+const CONFIG = {
+  botName: "Bot Downtime",
+  inviteUrl: "https://discord.com/oauth2/authorize?client_id=1059611765698203798&permissions=84992&scope=bot%20applications.commands",
+  supportUrl: "https://discord.gg/VhWpAvDsGE",
+  topggUrl: "https://top.gg/bot/1059611765698203798",
+  voteUrl: "https://top.gg/bot/1059611765698203798/vote",
+  githubUrl: "", // fill in your repo URL to show the GitHub link, leave empty to hide it
+  maintenance: false // true = show the maintenance banner for visitors (use together with maintenance.js)
+};
+
+(function () {
+  'use strict';
+
+  // Only English for now. To add a language: add a block with the same keys here, then remove the "hidden" class from the language switchers.
+  const I18N = {
+    en: { nav: { home: 'Home', uptime: 'Demo Dashboard', guide: 'Guide', commands: 'Commands', faq: 'FAQ', patchnotes: 'Patch Notes', legal: 'Legal' }, drawer: { lang: 'Language', nav: 'Navigation', legal: 'Legal' }, maint: { title: 'Maintenance', msg: 'The bot is temporarily closed. Monitoring and alerts are paused until it is back.', support: 'Check Support Server →', dismiss: 'Dismiss' }, hero: { badge: 'December 2026 update • 10 new features', badgeLink: 'View Patch Notes →', title: 'Know when your bot goes down or comes back up.', sub: 'A Discord bot that watches other bots and alerts you the moment they go offline or come back. Live status panel, daily and weekly uptime reports, webhooks, and CSV export.', invite: 'Invite Bot', support: 'Support Server', vote: 'Vote top.gg', uptimeLink: 'View the demo dashboard →' }, sc: { alerts: 'Offline/Online Alerts', panel: 'Live Panel', report: 'Reports & CSV' }, feat: { title: 'Main Features', sub: 'Grouped cleanly: Detection, Alerts, Reports, and Control.' }, uptime: { title: 'Demo Dashboard', sub: 'A mock-up of downtime history, components, incident reports, and notifications. Every number on this page is sample data, not the bot\'s real status.' }, legal: { privacy: 'Privacy Policy', terms: 'Terms of Service', cookies: 'Cookie & Retention', guidelines: 'Community Guidelines' }, xmasOn: 'Xmas: ON', xmasOff: 'Xmas: OFF', copied: 'Copied to clipboard!' }
+  };
+
+  // DEMO data: every row below is sample data for the demo dashboard
+  const DOWNTIME_ROWS = [
+    { id: 'DEMO-4', date: '18 Dec 2026', start: '02:00:00', end: '03:00:00', dur: '1h 0m 0s', cause: 'Scheduled maintenance window', status: 'Maintenance' },
+    { id: 'DEMO-3', date: '12 Dec 2026', start: '19:42:11', end: '19:46:06', dur: '3m 55s', cause: 'Presence offline (bot restart)', status: 'Resolved' },
+    { id: 'DEMO-2', date: '05 Dec 2026', start: '14:05:18', end: '14:07:18', dur: '2m 00s', cause: 'Health URL not responding', status: 'Resolved' },
+    { id: 'DEMO-1', date: '28 Nov 2026', start: '01:22:09', end: '-', dur: 'still offline', cause: 'Presence offline', status: 'Investigating' }
+  ];
+
+  const INCIDENTS = [
+    { id: 'DEMO-3', status: 'Resolved', title: 'Bot offline after a restart', date: '12 December 2026', dur: '3m 55s', timeline: [['19:42:11', 'Offline detected', 'Presence changed to offline', 'err'], ['19:42:16', 'Alert sent', 'Channel + webhook + role ping', 'warn'], ['19:46:06', 'Back online', 'Presence is online again', 'ok']] },
+    { id: 'DEMO-4', status: 'Maintenance', title: 'Daily maintenance window', date: '18 December 2026', dur: '1h 0m 0s', timeline: [['02:00:00', 'Maintenance window started', 'Alerts muted for this bot', 'warn'], ['03:00:00', 'Window ended', 'Bot is online, no reminder sent', 'ok']] },
+    { id: 'DEMO-2', status: 'Resolved', title: 'Health URL not responding', date: '05 December 2026', dur: '2m 00s', timeline: [['14:05:18', 'Health URL down', 'Presence online but the URL timed out, counted as offline', 'err'], ['14:07:18', 'Health URL up', 'The URL responds again', 'ok']] }
+  ];
+
+  const LIVE_COMPS = [
+    { key: 'pr', name: 'Presence stream', base: 'Connected · 38ms', up: '99.95%' },
+    { key: 'hu', name: 'Health URL check', base: 'Active · 30s sweep', up: '99.98%' },
+    { key: 'ac', name: 'Alert channel', base: 'Can post · OK', up: '99.91%' },
+    { key: 'wh', name: 'Webhooks', base: '2 active · OK', up: '99.99%' },
+    { key: 'pn', name: 'Live panel', base: 'Refresh · 60s', up: '99.97%' },
+    { key: 'sw', name: 'Sweep & confirmation', base: 'Running · 30s', up: '99.96%' }
+  ];
+
+  const CMDS = [
+    { cat: 'Setup', perm: 'Admin', slash: '/monitor add', prefix: '?add @bot', desc: 'Start monitoring a bot (max 25 per server).' },
+    { cat: 'Setup', perm: 'Admin', slash: '/monitor remove', prefix: '?remove @bot', desc: 'Stop monitoring a bot.' },
+    { cat: 'Setup', perm: 'Admin', slash: '/monitor channel', prefix: '?channel #channel', desc: 'Set the alert channel.' },
+    { cat: 'Setup', perm: 'Admin', slash: '/monitor role', prefix: '?role @role', desc: 'Role to ping when a bot goes offline.' },
+    { cat: 'Setup', perm: 'Admin', slash: '/monitor reminder', prefix: '?reminder <minutes>', desc: 'Repeat the alert while a bot stays offline (5-1440, 0 = off).' },
+    { cat: 'Setup', perm: 'Admin', slash: '/monitor dm', prefix: '?dm', desc: 'Get alerts by DM (max 10 people).' },
+    { cat: 'Setup', perm: 'Admin', slash: '/monitor webhook', prefix: '?webhook add <url>', desc: 'Also send alerts to webhooks (max 7).' },
+    { cat: 'Setup', perm: 'Admin', slash: '/monitor url', prefix: '?url @bot <url>', desc: 'Add an HTTP health check for a bot.' },
+    { cat: 'Setup', perm: 'Admin', slash: '/monitor report', prefix: '?report <hour|off>', desc: 'Daily uptime report at a set hour.' },
+    { cat: 'Setup', perm: 'Admin', slash: '/monitor prefix', prefix: '?prefix <new>', desc: 'Show or change the chat prefix.' },
+    { cat: 'Info', perm: 'Admin', slash: '/monitor list', prefix: '?list', desc: 'Status of all monitored bots.' },
+    { cat: 'Info', perm: 'Admin', slash: '/monitor stats', prefix: '?stats @bot', desc: 'Uptime for 24h / 7d / 30d, plus incidents.' },
+    { cat: 'Info', perm: 'Admin', slash: '/monitor history', prefix: '?history @bot', desc: 'Last 10 downtime incidents.' },
+    { cat: 'Info', perm: 'Admin', slash: '/monitor panel', prefix: '?panel [#channel]', desc: 'Live status panel that updates itself.' },
+    { cat: 'Info', perm: 'Admin', slash: '/monitor export', prefix: '?export [@bot]', desc: 'Downtime history as a CSV file.' },
+    { cat: 'Info', perm: 'Member', slash: '/monitor ping', prefix: '?ping', desc: 'Bot latency (the prefix version is open to everyone).' },
+    { cat: 'Advanced', perm: 'Admin', slash: '/monitor settings confirm', prefix: '?confirm <1-5>', desc: 'Checks in a row before an offline alert (1 = off).' },
+    { cat: 'Advanced', perm: 'Admin', slash: '/monitor settings escalate', prefix: '?escalate <minutes|off> [@role]', desc: 'Louder alert if still offline after N minutes.' },
+    { cat: 'Advanced', perm: 'Admin', slash: '/monitor settings weekly', prefix: '?weekly <mon-sun|off>', desc: 'Weekly report on the day you pick.' },
+    { cat: 'Advanced', perm: 'Admin', slash: '/monitor settings lang', prefix: '?lang <en|id>', desc: 'Language of alerts, panel, and reports.' },
+    { cat: 'Advanced', perm: 'Admin', slash: '/monitor check', prefix: '?check', desc: 'Diagnose why alerts are not showing up.' },
+    { cat: 'Advanced', perm: 'Admin', slash: '/monitor test', prefix: '?test', desc: 'Send a sample alert to the channel/webhooks.' },
+    { cat: 'Maintenance', perm: 'Admin', slash: '/monitor pause', prefix: '?pause @bot [minutes]', desc: 'Keep tracking status without alerts (can auto-resume).' },
+    { cat: 'Maintenance', perm: 'Admin', slash: '/monitor resume', prefix: '?resume @bot', desc: 'Turn alerts back on.' },
+    { cat: 'Maintenance', perm: 'Admin', slash: '/monitor schedule', prefix: '?schedule @bot <HH:MM> <minutes>', desc: 'Daily maintenance window without alerts (off = remove).' },
+    { cat: 'Maintenance', perm: 'Admin', slash: '/monitor group', prefix: '?group add|remove|pause|resume|delete|list', desc: 'Group bots and pause several at once (max 10 groups).' },
+    { cat: 'Bot', perm: 'Member', slash: '/help', prefix: '?help', desc: 'List all commands.' },
+    { cat: 'Bot', perm: 'Member', slash: '/invite', prefix: '?invite', desc: 'Bot invite link.' },
+    { cat: 'Bot', perm: 'Member', slash: '/vote', prefix: '?vote', desc: 'Vote link on top.gg.' },
+    { cat: 'Bot', perm: 'Member', slash: '/about', prefix: '?about', desc: 'Bot info, stats, and links.' },
+    { cat: 'Bot', perm: 'Member', slash: '/privacy', prefix: '?privacy', desc: 'What data is stored.' }
+  ];
+
+  const FAQS = [
+    ['Alerts are not showing up in the channel?', 'Run ?check or /monitor check. The bot shows channel permissions, the last failed alert, and the status of each bot (in the server? paused?). Also make sure the monitored bot is not paused or inside a maintenance window.'],
+    ['Which permissions does it need?', 'In the alert and panel channel: View Channel, Send Messages, and Embed Links. The invite link also asks for Read Message History so the live panel can be updated.'],
+    ['Does the monitored bot have to be in the same server?', 'Yes. Discord only sends presence updates for bots in the same server. The add command rejects bots that are not in the server.'],
+    ['What is the Presence Intent?', 'A special permission in the Discord Developer Portal that lets a bot read members\' online, idle, dnd, or offline status. This bot already uses it, you only need to make sure the target bot is in the same server.'],
+    ['How does the bot know a bot is offline?', 'From Discord presence in real time, re-checked every 30 seconds. If you set a Health URL, a bot only counts as online when its presence is online and the URL responds.'],
+    ['What if the monitor bot itself goes down?', 'While it is down it cannot send alerts. When it comes back, a silence longer than about 2 minutes is marked as a gap and does not count toward uptime, so stats stay accurate.'],
+    ['How do I reduce false alerts?', 'Use confirm (2-5 checks in a row before an offline alert). If a bot goes offline 5 times within an hour, the bot sends a single "unstable" notice and one closing notice after 15 quiet minutes.'],
+    ['What are the limits for bots, webhooks, and DMs?', 'Up to 25 bots, 7 webhooks, and 10 DM alert recipients per server.'],
+    ['How do I export downtime to CSV?', 'Run ?export [@bot] or /monitor export. The bot sends an incidents.csv file with the start, end, and duration of each incident.'],
+    ['Is data deleted when the bot is kicked?', 'Yes. All server data (channels, roles, history, webhook URLs, and so on) is deleted automatically when the bot is removed from the server.'],
+    ['What is the difference between pause, maintenance windows, and escalation?', 'Pause: status is still tracked but no alerts are sent, and it can auto-resume after N minutes. Maintenance window: a daily window (for example 02:00 for 60 minutes) without alerts; if the bot is still down when it ends, the bot sends a reminder. Escalation: one louder alert to a chosen role if a bot is still down after N minutes.'],
+    ['Are there Pause and Check buttons in Discord?', 'Yes. Offline alerts in the channel have Pause 1h and Check now buttons. Only people with Manage Server can use them.'],
+    ['Which languages are supported?', 'Alerts, panel, and reports can be English or Indonesian (the lang command). Command replies are English. This website is English only for now.'],
+    ['Can alerts be sent by email?', 'Not yet. Alerts go to a Discord channel, webhooks (max 7), and DMs.'],
+    ['How do I turn Christmas mode on or off?', 'Click the Xmas: ON/OFF button in the top bar or in the mobile menu. It only changes how the website looks.'],
+    ['Where can I get support?', 'Join the official Support Server at https://discord.gg/VhWpAvDsGE.']
+  ];
+
+  const RELEASES = [
+    { v: '2026.12.18', d: '18 Dec 2026', t: '10 new features', s: 'Gap detection when the monitor is down, confirmation (confirm), escalation, daily maintenance windows, bot groups, an unstable-bot (flapping) guard, weekly reports, Pause 1h and Check now buttons on alerts, CSV export, and Indonesian for alerts, panel, and reports.' },
+    { v: '2026.12.14', d: '14 Dec 2026', t: 'Maintenance mode', s: 'A temporary closed version for the rework period: dnd status, the live panel replaced by an announcement, and every command answering with a maintenance notice. Server data is left untouched.' },
+    { v: '2026.12.06', d: 'Dec 2026', t: 'Alert diagnostics', s: 'The check command, a test command that shows the real error, add now rejects bots that are not in the server, and failed alert deliveries are recorded.' },
+    { v: '2026.11', d: 'Nov 2026', t: 'Webhooks, timed pause, safer storage', s: 'Up to 7 webhooks per server, pause with auto-resume, atomic saves with a backup when the file is corrupt, and server data is deleted when the bot is kicked.' },
+    { v: '2026.10', d: 'Oct 2026', t: 'Core features', s: 'Offline/online detection, prefix commands, live panel, DM alerts, health URL, daily reports, and public commands for top.gg.' }
+  ];
+
+  const SUP = '<a href="https://discord.gg/VhWpAvDsGE" target="_blank" rel="noopener" style="color:#a5b4fc">Support Server</a>';
+  const LEGALS = {
+    privacy: { t: 'Privacy Policy', secs: [
+      ['Data We Store', 'The bot stores only what it needs to work: server ID, alert channel and role IDs, prefix and report settings, the IDs of monitored bots with their online/offline history, a health check URL if you set one, the IDs of users who turned on DM alerts, and the webhook URLs you add.'],
+      ['What We Do Not Store', 'Message content is not stored. The bot reads messages only to recognise prefix commands. Webhook URLs are never shown again by the bot.'],
+      ['Storage and Deletion', 'Data is kept in a file on the server where the bot runs. All data for a server is deleted automatically when the bot is removed (kicked) from that server. You can also delete a single bot with the remove command, or turn off DM alerts with the dm command. The /privacy command shows a summary.'],
+      ['Contact', 'Questions about your data? Reach us in the ' + SUP + '.']
+    ] },
+    terms: { t: 'Terms of Service', secs: [
+      ['Use of the Service', 'Follow the Discord Terms of Service and use the bot only on servers you manage or have permission to configure.'],
+      ['Usage Limits', 'Up to 25 bots, 7 webhooks, and 10 DM alert recipients per server, so the bot stays stable for every server.'],
+      ['No Warranty', 'The bot is provided as is. Alert delivery depends on Discord, channel permissions, and the webhooks you set up, so alerts are not guaranteed to always arrive or arrive on time.'],
+      ['Abuse', 'Servers that abuse the bot (for example spamming through webhooks or commands) may be limited or blocked.']
+    ] },
+    cookies: { t: 'Cookie & Data Retention', secs: [
+      ['Website', 'This website only uses localStorage in your browser for the language and your setup-guide checklist progress. There are no tracking cookies or analytics. Fonts are loaded from Google Fonts.'],
+      ['Bot Data Retention', 'Status history keeps up to the last 500 changes per bot. Server data is deleted when the bot is kicked or when a bot is removed from the monitor list.']
+    ] },
+    guidelines: { t: 'Community Guidelines', secs: [
+      ['Etiquette', 'Do not abuse role pings, webhooks, or command spam.'],
+      ['Reporting Abuse', 'Report abuse or bugs in the ' + SUP + '.']
+    ] }
+  };
+
+  const ROUTES = ['home', 'uptime', 'guide', 'commands', 'faq', 'patchnotes', 'privacy', 'terms', 'cookies', 'guidelines'];
+  const state = {
+    lang: 'en', xmas: true, maint: !!CONFIG.maintenance, simOffline: false,
+    uptimeSec: 44940, offlineSec: 0, dtFilter: 'all',
+    incOpen: { 'DEMO-3': true },
+    triggers: { t1: true, t2: true, t3: true, t4: true, t5: true },
+    channels: { c1: true, c2: true, c3: false },
+    cmdCat: 'All', cmdView: 'cards',
+    pnOpen: { '2026.12.18': true }, checks: {}
+  };
+  try {
+    const sl = localStorage.getItem('nb_lang'); if (I18N[sl]) state.lang = sl;
+    const sc = localStorage.getItem('nb_checks'); if (sc) state.checks = JSON.parse(sc) || {};
+  } catch (e) {}
+
+  const $ = (id) => document.getElementById(id);
+  const tr = (p) => p.split('.').reduce((o, k) => (o && o[k] !== undefined ? o[k] : p), I18N[state.lang]);
+  function toast(msg) {
+    const el = $('toast'); if (!el) return;
+    el.textContent = msg; el.classList.add('show');
+    clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('show'), 2400);
+  }
+  function copyText(txt, msg) {
+    const done = () => toast(msg || tr('copied'));
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done).catch(() => fbCopy(txt, done));
+    else fbCopy(txt, done);
+  }
+  function fbCopy(txt, cb) {
+    const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta); cb();
+  }
+  function fmtDur(s) {
+    const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+    return `${d > 0 ? d + 'd ' : ''}${String(h).padStart(2, '0')}h ${String(m).padStart(2, '0')}m ${String(sec).padStart(2, '0')}s`;
+  }
+
+  function applyConfig() {
+    document.querySelectorAll('.cfg-botname').forEach(el => { el.textContent = CONFIG.botName; });
+    document.querySelectorAll('.cfg-support').forEach(el => { el.href = CONFIG.supportUrl; });
+    document.querySelectorAll('.cfg-topgg').forEach(el => { el.href = CONFIG.topggUrl; });
+    document.querySelectorAll('.cfg-invite').forEach(el => { el.href = CONFIG.inviteUrl; });
+    document.querySelectorAll('.cfg-vote').forEach(el => { el.href = CONFIG.voteUrl; });
+    document.querySelectorAll('.cfg-github').forEach(el => {
+      if (CONFIG.githubUrl) el.href = CONFIG.githubUrl;
+      else { const li = el.closest('li'); if (li) li.remove(); }
+    });
+    $('maint-banner').classList.toggle('hidden', !state.maint);
+  }
+
+  function go(raw) {
+    const parts = (raw || 'home').replace(/^#/, '').split('?');
+    const r = ROUTES.includes(parts[0]) ? parts[0] : 'home';
+    document.querySelectorAll('.page-view').forEach(p => p.classList.remove('active'));
+    const tgt = $('page-' + r); if (tgt) tgt.classList.add('active');
+    document.querySelectorAll('.nav-link[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === r));
+    if (r === 'uptime' && parts[1] && parts[1].startsWith('incident=')) {
+      const id = parts[1].slice(9); state.incOpen[id] = true; renderIncidents();
+      setTimeout(() => { const el = $('inc-' + id); if (el) el.scrollIntoView({ behavior: 'smooth' }); }, 80);
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+  window.addEventListener('hashchange', () => go(location.hash));
+
+  function applyLang(l) {
+    if (!I18N[l]) return;
+    state.lang = l; try { localStorage.setItem('nb_lang', l); } catch (e) {}
+    document.documentElement.lang = l;
+    document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = tr(el.dataset.i18n); });
+    $('lang-cur').textContent = l.toUpperCase();
+    document.querySelectorAll('[data-lang]').forEach(b => b.classList.toggle('active', b.dataset.lang === l));
+    document.querySelectorAll('.xmas-label').forEach(el => { el.textContent = state.xmas ? tr('xmasOn') : tr('xmasOff'); });
+  }
+
+  function renderUptimePage() {
+    const off = state.simOffline;
+    $('ov-status').textContent = off ? 'Offline' : 'Online';
+    $('ov-status').style.color = off ? 'var(--rose)' : 'var(--emerald)';
+    $('ov-up-lbl').textContent = off ? 'Current Downtime' : 'Current Uptime';
+    $('ov-uptime').textContent = fmtDur(off ? state.offlineSec : state.uptimeSec);
+    $('ov-resp').textContent = off ? 'Down' : 'Up';
+    $('up-pulse-dot').classList.toggle('off', off);
+    $('nav-uptime-dot').style.background = off ? 'var(--rose)' : 'var(--emerald)';
+    $('up-live-badge').className = 'badge ' + (off ? 'b-ro' : 'b-am');
+    $('up-badge-txt').textContent = off ? 'DEMO · simulated outage active' : 'DEMO · sample data';
+    $('btn-sim-offline').className = 'btn btn-sm ' + (off ? 'btn-emerald' : 'btn-rose');
+    $('btn-sim-offline').textContent = off ? '✓ Restore Online' : '⚡ Simulate Offline';
+
+    renderDowntimeTable();
+    renderLiveComps();
+    renderIncidents();
+    renderNotifications();
+  }
+
+  function renderDowntimeTable() {
+    const q = ($('dt-search').value || '').toLowerCase().trim();
+    const list = DOWNTIME_ROWS.filter(r => (state.dtFilter === 'all' || r.status === state.dtFilter) && (!q || `${r.id} ${r.date} ${r.cause} ${r.status}`.toLowerCase().includes(q)));
+    $('dt-tbody').innerHTML = list.map(r => {
+      const cls = r.status === 'Resolved' ? 'b-em' : r.status === 'Maintenance' ? 'b-in' : 'b-am';
+      return `<tr><td class="mono">${r.date}</td><td class="mono">${r.start}</td><td class="mono">${r.end}</td><td class="mono"><strong>${r.dur}</strong></td><td>${r.cause} <span class="mono" style="color:var(--dim);font-size:11px">(#${r.id})</span></td><td><span class="badge ${cls}">${r.status}</span></td></tr>`;
+    }).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--muted)">No matching history.</td></tr>';
+  }
+
+  function renderLiveComps() {
+    const off = state.simOffline;
+    $('live-mon-grid').innerHTML = LIVE_COMPS.map(c => {
+      const bars = Array.from({ length: 12 }, () => `<span style="height:${off ? 18 + Math.floor(Math.random() * 10) : 35 + Math.floor(Math.random() * 60)}%"></span>`).join('');
+      const st = off ? 'Offline' : c.base;
+      return `<div class="card" style="padding:16px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px"><strong style="font-size:13.5px">${c.name}</strong><span class="pulse-dot ${off ? 'off' : ''}"></span></div><div class="mono" style="font-size:12px;color:${off ? 'var(--rose)' : 'var(--emerald)'}">${st}</div><div class="mono" style="font-size:11px;color:var(--dim);margin-top:2px">Uptime ${c.up}</div><div class="spark ${off ? 'off' : ''}">${bars}</div></div>`;
+    }).join('');
+  }
+
+  function renderIncidents() {
+    $('incident-list').innerHTML = INCIDENTS.map(inc => {
+      const open = !!state.incOpen[inc.id];
+      const cls = inc.status === 'Resolved' ? 'b-em' : 'b-in';
+      const tl = open ? `<div class="inc-timeline">${inc.timeline.map(s => `<div class="inc-step ${s[3]}"><div class="mono" style="font-size:11.5px;color:var(--dim)">${s[0]} — <strong style="color:var(--text)">${s[1]}</strong></div><div style="font-size:12.5px;color:var(--muted)">${s[2]}</div></div>`).join('')}</div><div style="margin-top:12px"><span class="badge b-am">Downtime duration: ${inc.dur}</span></div>` : '';
+      return `<article class="inc-card" id="inc-${inc.id}"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap"><div><div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><strong class="mono">Incident #${inc.id}</strong><span class="badge ${cls}">${inc.status}</span><span class="mono" style="font-size:11px;color:var(--dim)">${inc.date}</span></div><h3 style="font-size:16px">${inc.title}</h3></div><div style="display:flex;gap:6px"><button type="button" class="btn btn-surface btn-sm" data-copy="${location.origin}${location.pathname}#uptime?incident=${inc.id}">Copy Link</button><button type="button" class="btn btn-surface btn-sm" data-inc-tog="${inc.id}">${open ? '▲' : '▼'}</button></div></div>${tl}</article>`;
+    }).join('');
+  }
+
+  function renderNotifications() {
+    const tItems = [['t1', 'Bot goes offline'], ['t2', 'Bot comes back online'], ['t3', 'Still offline (reminder & escalation)'], ['t4', 'Bot is unstable (flapping)'], ['t5', 'Daily & weekly reports']];
+    $('notif-triggers').innerHTML = tItems.map(([k, lbl]) => `<div class="switch-row"><span style="font-size:13.5px">${lbl}</span><button type="button" class="switch ${state.triggers[k] ? 'on' : ''}" data-trig="${k}" aria-label="${lbl}"></button></div>`).join('');
+    const cItems = [['c1', 'Discord channel', 'Alert + Pause & Check buttons'], ['c2', 'Webhooks (max 7)', 'https://discord.com/api/webhooks/••••••'], ['c3', 'DM', 'Alerts by direct message']];
+    $('notif-channels').innerHTML = cItems.map(([k, name, sub]) => `<div class="switch-row"><div><div style="font-size:13.5px;font-weight:600">${name}</div><div class="mono" style="font-size:11px;color:var(--dim)">${sub}</div></div><div style="display:flex;align-items:center;gap:8px"><button type="button" class="btn btn-surface btn-sm" style="padding:4px 9px;font-size:11px" data-test-ch="${name}">Test (demo)</button><button type="button" class="switch ${state.channels[k] ? 'on' : ''}" data-ch="${k}" aria-label="${name}"></button></div></div>`).join('');
+  }
+
+  function renderUptimeStrip90() {
+    let html = '';
+    for (let i = 89; i >= 0; i--) {
+      const cls = (i === 31 || i === 58) ? ' warn' : (i === 74 ? ' down' : '');
+      const u = cls === ' down' ? '98.4%' : cls === ' warn' ? '99.5%' : '100.0%';
+      const dt = new Date(Date.now() - i * 864e5).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+      html += `<span class="u-bar${cls}" data-tip="${dt} · ${u}"></span>`;
+    }
+    $('uptime-90-strip').innerHTML = html;
+  }
+
+  function renderHomeAndStatic() {
+    const steps = [['Invite Bot', 'Invite ' + CONFIG.botName + ' with the basic channel permissions.'], ['Same Server', 'The target bot must be in the same server.'], ['/monitor channel', 'Pick the alert channel.'], ['/monitor add @bot', 'Start monitoring the target bot in real time.']];
+    $('home-steps').innerHTML = steps.map((s, i) => `<div class="card"><div class="step-num">${i + 1}</div><h3 style="font-size:14.5px;margin-bottom:4px">${s[0]}</h3><p style="font-size:13px;color:var(--muted)">${s[1]}</p></div>`).join('');
+    const pData = [['@ShopHelper', 'em', '24h 99.98%'], ['@ModGuard', 'em', '24h 100%'], ['@MusicBox', 'am', '⏸ paused'], ['@TicketDesk', 'ro', 'offline 3m']];
+    $('mock-panel-rows').innerHTML = pData.map(b => `<div class="mon-row"><span class="mono" style="font-size:12px"><span style="color:var(--${b[1] === 'em' ? 'emerald' : b[1] === 'am' ? 'amber' : 'rose'})">●</span> ${b[0]}</span><span class="mono" style="font-size:11px;color:var(--muted)">${b[2]}</span></div>`).join('');
+    renderGuide(); renderCommands(); renderFaq(); renderPatch(); renderLegals(); renderUptimeStrip90();
+  }
+
+  function renderGuide() {
+    const items = [['Invite Bot', 'Invite ' + CONFIG.botName + ' to your Discord server.'], ['Make sure the target bot is in the server', 'Presence is only visible in the same server.'], ['Run /monitor channel', 'Choose the alert channel.'], ['Run /monitor add @bot', 'Add the target bot to the monitor list.'], ['Check with /monitor check', 'Confirm channel permissions and each bot\'s status.']];
+    let done = 0;
+    $('guide-list').innerHTML = items.map((x, i) => {
+      const c = !!state.checks[i]; if (c) done++;
+      return `<label class="check-item ${c ? 'done' : ''}"><input type="checkbox" data-check="${i}" ${c ? 'checked' : ''}><div><strong>${i + 1}. ${x[0]}</strong><div style="font-size:12.5px;color:var(--muted)">${x[1]}</div></div></label>`;
+    }).join('');
+    const pct = Math.round(done / items.length * 100);
+    $('guide-pct').textContent = pct + '%'; $('guide-bar').style.width = pct + '%';
+  }
+
+  function renderCommands() {
+    const cats = ['All', 'Setup', 'Info', 'Advanced', 'Maintenance', 'Bot'];
+    if ($('cmd-count')) $('cmd-count').textContent = CMDS.length;
+    $('cmd-pills').innerHTML = cats.map(c => `<button type="button" class="pill ${state.cmdCat === c ? 'active' : ''}" data-cmd-cat="${c}">${c}</button>`).join('');
+    const q = ($('cmd-search').value || '').toLowerCase().trim(), perm = $('cmd-perm').value;
+    const list = CMDS.filter(c => (state.cmdCat === 'All' || c.cat === state.cmdCat) && (perm === 'all' || c.perm === perm) && (!q || `${c.slash} ${c.prefix} ${c.desc}`.toLowerCase().includes(q)));
+    if (state.cmdView === 'table') {
+      $('cmd-container').innerHTML = `<div class="table-wrap"><table><thead><tr><th>Slash</th><th>Prefix</th><th>Category</th><th>Permission</th><th>Description</th><th></th></tr></thead><tbody>${list.map(c => `<tr><td class="cmd-slash">${c.slash}</td><td><span class="cmd-prefix">${c.prefix}</span></td><td>${c.cat}</td><td><span class="badge">${c.perm}</span></td><td style="color:var(--muted)">${c.desc}</td><td><button type="button" class="btn btn-surface btn-sm" data-copy="${c.slash}">Copy</button></td></tr>`).join('')}</tbody></table></div>`;
+    } else {
+      $('cmd-container').innerHTML = `<div class="bento-3">${list.map(c => `<div class="card" style="padding:15px"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px"><div><div class="cmd-slash">${c.slash}</div><span class="cmd-prefix" style="display:inline-block;margin-top:4px">${c.prefix}</span></div><button type="button" class="btn btn-surface btn-sm" style="padding:4px 8px;font-size:11px" data-copy="${c.slash}">Copy</button></div><p style="font-size:12.5px;color:var(--muted);margin-bottom:6px">${c.desc}</p><span class="badge b-in">${c.cat} · ${c.perm}</span></div>`).join('')}</div>`;
+    }
+  }
+
+  function renderFaq() {
+    if ($('faq-count')) $('faq-count').textContent = FAQS.length;
+    const q = ($('faq-search').value || '').toLowerCase().trim();
+    const list = FAQS.filter(x => !q || `${x[0]} ${x[1]}`.toLowerCase().includes(q));
+    $('faq-list').innerHTML = list.map((x, i) => `<div class="acc ${i === 0 && !q ? 'open' : ''}"><button type="button" class="acc-btn" data-action="toggle-acc"><span>${x[0]}</span><span class="mono" style="color:var(--dim)">+</span></button><div class="acc-body"><p>${x[1]}</p></div></div>`).join('');
+  }
+
+  function renderPatch() {
+    $('pn-index').innerHTML = RELEASES.map(r => `<button type="button" class="idx-btn" data-pn-jump="${r.v}"><strong>v${r.v}</strong><span class="mono" style="font-size:10.5px;color:var(--dim)">${r.d}</span></button>`).join('');
+    const q = ($('pn-search').value || '').toLowerCase().trim();
+    const list = RELEASES.filter(r => !q || `${r.v} ${r.t} ${r.s}`.toLowerCase().includes(q));
+    $('pn-list').innerHTML = list.map(r => {
+      const open = !!state.pnOpen[r.v] || !!q;
+      return `<article class="inc-card" id="pn-${r.v}"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap"><div><strong class="mono">v${r.v}</strong> <span class="mono" style="font-size:11px;color:var(--dim)">${r.d}</span><h3 style="font-size:16px;margin-top:4px">${r.t}</h3></div><div style="display:flex;gap:6px"><button type="button" class="btn btn-surface btn-sm" data-copy="${location.origin}${location.pathname}#patchnotes?v=${r.v}">Link</button><button type="button" class="btn btn-surface btn-sm" data-pn-tog="${r.v}">${open ? '▲' : '▼'}</button></div></div>${open ? `<p style="font-size:13.5px;color:var(--muted);margin-top:8px">${r.s}</p>` : ''}</article>`;
+    }).join('');
+  }
+
+  function renderLegals() {
+    Object.keys(LEGALS).forEach(k => {
+      const el = $('page-' + k), d = LEGALS[k]; if (!el) return;
+      const toc = d.secs.map((s, i) => `<button type="button" class="idx-btn" data-scroll="${k}-s${i}">${s[0]}</button>`).join('');
+      const body = d.secs.map((s, i) => `<h2 id="${k}-s${i}">${s[0]}</h2><p>${s[1]}</p>`).join('');
+      const form = k === 'guidelines' ? `<div class="callout-note">Need help or want to report something? Open a ticket in the <a href="${CONFIG.supportUrl}" target="_blank" rel="noopener" style="color:#fde68a;text-decoration:underline">Support Server</a>.</div>` : '';
+      el.innerHTML = `<div class="page-hero"><div class="crumb"><a href="#home" data-route="home">Home</a> / Legal / ${d.t}</div><div class="hero-flex"><h1>${d.t}</h1><button type="button" class="btn btn-surface btn-sm" data-copy="${location.origin}${location.pathname}#${k}">Copy Link</button></div></div><div class="two-col"><aside class="card side-card"><div class="mono" style="font-size:10.5px;color:var(--dim);margin-bottom:8px">CONTENTS</div>${toc}</aside><article class="card legal-prose">${body}${form}</article></div>`;
+    });
+  }
+
+  function downloadCSV(name, rows) {
+    const blob = new Blob([rows], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+    toast('Downloaded ' + name + '!');
+  }
+
+  function initSnow() {
+    const cv = $('snow-canvas'); if (!cv || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const ctx = cv.getContext('2d');
+    const rs = () => { cv.width = innerWidth; cv.height = innerHeight; }; rs(); addEventListener('resize', rs);
+    const fl = Array.from({ length: 42 }, () => ({ x: Math.random() * cv.width, y: Math.random() * cv.height, r: 1 + Math.random() * 2, v: 0.35 + Math.random() * 0.7 }));
+    (function loop() {
+      if (state.xmas) {
+        ctx.clearRect(0, 0, cv.width, cv.height); ctx.fillStyle = 'rgba(255,255,255,0.48)';
+        fl.forEach(f => { ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.283); ctx.fill(); f.y += f.v; if (f.y > cv.height) { f.y = -4; f.x = Math.random() * cv.width; } });
+      }
+      requestAnimationFrame(loop);
+    })();
+  }
+
+  setInterval(() => {
+    if (state.simOffline) state.offlineSec++; else state.uptimeSec++;
+    if ($('ov-uptime')) $('ov-uptime').textContent = fmtDur(state.simOffline ? state.offlineSec : state.uptimeSec);
+    if ($('up-clock')) $('up-clock').textContent = new Date().toLocaleString('en-GB', { timeZone: 'Asia/Jakarta', hour12: false }) + ' WIB';
+  }, 1000);
+
+  // Single Centralized Event Delegation
+  document.addEventListener('click', (e) => {
+    const el = e.target;
+    if (!el.closest('.dd')) { $('dd-legal').classList.remove('open'); $('dd-lang').classList.remove('open'); }
+    const r = el.closest('[data-route]'); if (r) { e.preventDefault(); location.hash = '#' + r.dataset.route; go(r.dataset.route); $('drawer').classList.remove('open'); $('drawer-backdrop').classList.add('hidden'); return; }
+    const lg = el.closest('[data-lang]'); if (lg) { applyLang(lg.dataset.lang); return; }
+    const cp = el.closest('[data-copy]'); if (cp) { copyText(cp.dataset.copy, tr('copied')); return; }
+    const sc = el.closest('[data-sc]'); if (sc) {
+      document.querySelectorAll('#showcase-tabs .tab-btn').forEach(b => b.classList.toggle('active', b === sc));
+      document.querySelectorAll('.sc-panel').forEach(p => p.classList.toggle('active', p.id === 'sc-' + sc.dataset.sc));
+      return;
+    }
+    const dtf = el.closest('[data-dt-f]'); if (dtf) { state.dtFilter = dtf.dataset.dtF; document.querySelectorAll('#dt-pills .pill').forEach(p => p.classList.toggle('active', p === dtf)); renderDowntimeTable(); return; }
+    const itog = el.closest('[data-inc-tog]'); if (itog) { state.incOpen[itog.dataset.incTog] = !state.incOpen[itog.dataset.incTog]; renderIncidents(); return; }
+    const trig = el.closest('[data-trig]'); if (trig) { state.triggers[trig.dataset.trig] = !state.triggers[trig.dataset.trig]; renderNotifications(); return; }
+    const ch = el.closest('[data-ch]'); if (ch) { state.channels[ch.dataset.ch] = !state.channels[ch.dataset.ch]; renderNotifications(); return; }
+    const tch = el.closest('[data-test-ch]'); if (tch) { toast(`Demo: test alert to ${tch.dataset.testCh}. In Discord, use the test command.`); return; }
+    const cc = el.closest('[data-cmd-cat]'); if (cc) { state.cmdCat = cc.dataset.cmdCat; renderCommands(); return; }
+    const pnt = el.closest('[data-pn-tog]'); if (pnt) { state.pnOpen[pnt.dataset.pnTog] = !state.pnOpen[pnt.dataset.pnTog]; renderPatch(); return; }
+    const pnj = el.closest('[data-pn-jump]'); if (pnj) { state.pnOpen[pnj.dataset.pnJump] = true; renderPatch(); const t = $('pn-' + pnj.dataset.pnJump); if (t) t.scrollIntoView({ behavior: 'smooth' }); return; }
+    const scl = el.closest('[data-scroll]'); if (scl) { const t = $(scl.dataset.scroll); if (t) t.scrollIntoView({ behavior: 'smooth' }); return; }
+
+    const act = el.closest('[data-action]'); if (!act) return;
+    const a = act.dataset.action;
+    if (a === 'open-drawer') { $('drawer').classList.add('open'); $('drawer-backdrop').classList.remove('hidden'); }
+    else if (a === 'close-drawer') { $('drawer').classList.remove('open'); $('drawer-backdrop').classList.add('hidden'); }
+    else if (a === 'toggle-legal') { $('dd-lang').classList.remove('open'); $('dd-legal').classList.toggle('open'); }
+    else if (a === 'toggle-lang') { $('dd-legal').classList.remove('open'); $('dd-lang').classList.toggle('open'); }
+    else if (a === 'toggle-xmas') { state.xmas = !state.xmas; document.body.dataset.christmas = state.xmas ? 'on' : 'off'; document.querySelectorAll('.xmas-label').forEach(x => { x.textContent = state.xmas ? tr('xmasOn') : tr('xmasOff'); }); toast(state.xmas ? tr('xmasOn') : tr('xmasOff')); }
+    else if (a === 'toggle-maint') { state.maint = !state.maint; $('maint-banner').classList.toggle('hidden', !state.maint); document.querySelectorAll('.pill-maint').forEach(b => b.classList.toggle('active', state.maint)); }
+    else if (a === 'sim-toggle') { state.simOffline = !state.simOffline; if (state.simOffline) state.offlineSec = 0; renderUptimePage(); toast(state.simOffline ? 'Simulation: bot is OFFLINE!' : 'Simulation: bot is back ONLINE!'); }
+    else if (a === 'manual-check') { const sp = $('check-spin'); sp.classList.add('spinning'); setTimeout(() => { sp.classList.remove('spinning'); renderLiveComps(); toast('Simulated check finished (sample data).'); }, 650); }
+    else if (a === 'export-downtime-csv') { downloadCSV('downtime-demo.csv', 'id,date,start_offline,back_online,duration,cause,status\n' + DOWNTIME_ROWS.map(r => `${r.id},"${r.date}",${r.start},${r.end},"${r.dur}","${r.cause}",${r.status}`).join('\n')); }
+    else if (a === 'download-csv') downloadCSV('weekly-report-demo.csv', 'timestamp,bot,event,duration_sec\n2026-12-12T19:42:11+07:00,@ShopHelper,OFFLINE,235\n');
+    else if (a === 'open-terms') $('terms-modal').classList.remove('hidden');
+    else if (a === 'close-terms') $('terms-modal').classList.add('hidden');
+    else if (a === 'mock-pause') { const p = $('mock-alert-st').textContent !== 'PAUSED'; $('mock-alert-st').textContent = p ? 'PAUSED' : 'OFFLINE'; $('mock-pause-btn').textContent = p ? '▶️ Resume' : '⏸️ Pause 1h'; }
+    else if (a === 'mock-check') toast('Sample: the bot was re-checked and is still offline.');
+    else if (a === 'cmd-cards') { state.cmdView = 'cards'; renderCommands(); }
+    else if (a === 'cmd-table') { state.cmdView = 'table'; renderCommands(); }
+    else if (a === 'toggle-acc') act.closest('.acc').classList.toggle('open');
+    else if (a === 'faq-expand') document.querySelectorAll('#faq-list .acc').forEach(x => x.classList.add('open'));
+    else if (a === 'faq-collapse') document.querySelectorAll('#faq-list .acc').forEach(x => x.classList.remove('open'));
+    else if (a === 'pn-expand') { RELEASES.forEach(x => { state.pnOpen[x.v] = true; }); renderPatch(); }
+    else if (a === 'pn-collapse') { state.pnOpen = {}; renderPatch(); }
+  });
+
+  document.addEventListener('input', (e) => {
+    if (e.target.id === 'dt-search') renderDowntimeTable();
+    if (e.target.id === 'cmd-search') renderCommands();
+    if (e.target.id === 'faq-search') renderFaq();
+    if (e.target.id === 'pn-search') renderPatch();
+  });
+  document.addEventListener('change', (e) => {
+    if (e.target.id === 'cmd-perm') renderCommands();
+    if (e.target.matches('[data-check]')) { state.checks[e.target.dataset.check] = e.target.checked; try { localStorage.setItem('nb_checks', JSON.stringify(state.checks)); } catch (err) {} renderGuide(); }
+  });
+  document.addEventListener('submit', (e) => {
+  });
+  document.addEventListener('mousemove', (e) => {
+    const b = e.target.closest('[data-tip]'), tp = $('tooltip');
+    if (b && tp) { tp.textContent = b.dataset.tip; tp.classList.remove('hidden'); tp.style.left = Math.min(innerWidth - 160, e.clientX + 12) + 'px'; tp.style.top = (e.clientY - 34) + 'px'; }
+    else if (tp) tp.classList.add('hidden');
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      $('drawer').classList.remove('open'); $('drawer-backdrop').classList.add('hidden');
+      $('terms-modal').classList.add('hidden');
+    }
+  });
+
+  applyConfig();
+  applyLang(state.lang);
+  renderHomeAndStatic();
+  renderUptimePage();
+  initSnow();
+  go(location.hash || 'home');
+})();
+</script>
+</body>
+</html>

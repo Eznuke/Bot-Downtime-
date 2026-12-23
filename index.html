@@ -832,13 +832,45 @@
   <section id="page-guide" class="page-view" data-page="guide">
     <div class="page-hero">
       <div class="crumb"><a href="#home" data-route="home">Home</a> / Guide</div>
-      <h1>Monitoring Setup Guide</h1>
-      <p>Tick each step to set up Bot Downtime in your Discord server.</p>
+      <h1>How to use Bot Downtime</h1>
+      <p>From invite to your first alert in about two minutes, then the optional extras. Tap <strong>Copy</strong> next to a command and paste it in Discord.</p>
     </div>
-    <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><strong>Setup Progress</strong><span class="badge b-em mono" id="guide-pct">0%</span></div>
-      <div class="prog" style="height:8px"><div class="prog-fill" id="guide-bar" style="width:0%"></div></div>
-      <div id="guide-list" style="display:flex;flex-direction:column;gap:10px;margin-top:16px"></div>
+    <div class="two-col">
+      <aside class="card side-card">
+        <div class="mono" style="font-size:10.5px;color:var(--dim);margin-bottom:8px">ON THIS PAGE</div>
+        <div style="display:flex;flex-direction:column;gap:8px;font-size:13px">
+          <button type="button" class="idx-btn" data-scroll="g-need">What you need</button>
+          <button type="button" class="idx-btn" data-scroll="g-steps">Quick setup</button>
+          <button type="button" class="idx-btn" data-scroll="g-alert">Reading an alert</button>
+          <button type="button" class="idx-btn" data-scroll="g-more">Optional extras</button>
+          <button type="button" class="idx-btn" data-scroll="g-fix">Troubleshooting</button>
+        </div>
+      </aside>
+      <div style="display:flex;flex-direction:column;gap:20px;min-width:0">
+        <div class="card" id="g-need">
+          <h2 style="font-size:18px;margin-bottom:10px">What you need</h2>
+          <ul id="guide-need" style="display:flex;flex-direction:column;gap:8px;padding-left:18px;font-size:13.5px;color:var(--muted)"></ul>
+        </div>
+        <div class="card" id="g-steps">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><strong>Quick setup</strong><span class="badge b-em mono" id="guide-pct">0%</span></div>
+          <div class="prog" style="height:8px"><div class="prog-fill" id="guide-bar" style="width:0%"></div></div>
+          <div id="guide-list" style="display:flex;flex-direction:column;gap:10px;margin-top:16px"></div>
+        </div>
+        <div class="card" id="g-alert">
+          <h2 style="font-size:18px;margin-bottom:6px">Reading an alert</h2>
+          <p style="font-size:13.5px;color:var(--muted);margin-bottom:12px">Every alert is an embed in your alert channel (and in your webhooks, if you added any).</p>
+          <div id="guide-alert" style="display:flex;flex-direction:column;gap:8px"></div>
+        </div>
+        <div id="g-more">
+          <div class="sec-head" style="margin-top:0"><h2>Optional extras</h2></div>
+          <div id="guide-more" style="display:flex;flex-direction:column;gap:10px"></div>
+        </div>
+        <div id="g-fix">
+          <div class="sec-head" style="margin-top:0"><h2>Troubleshooting</h2></div>
+          <div id="guide-fix" style="display:flex;flex-direction:column;gap:10px"></div>
+        </div>
+        <div class="callout-note" style="margin-top:0">Stuck? Ask in the <a href="#" data-support style="color:#fde68a;text-decoration:underline" target="_blank" rel="noopener">Support Server</a>. Every command also works with the prefix (default <span class="mono">?</span>), for example <span class="mono">?add @bot</span>.</div>
+      </div>
     </div>
   </section>
 
@@ -1210,15 +1242,91 @@ const CONFIG = {
     renderGuide(); renderCommands(); renderFaq(); renderPatch(); renderLegals(); renderUptimeStrip90();
   }
 
+  const cpBtn = (c) => `<button type="button" class="btn btn-surface btn-sm" style="padding:4px 9px;font-size:11px;flex-shrink:0" data-copy="${c}">Copy</button>`;
+  const cmdRow = (c, p) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;padding:8px 10px;border-radius:9px;background:rgba(255,255,255,.05);border:1px solid var(--border)"><span class="mono" style="font-size:12.5px;color:#a5b4fc;overflow-wrap:anywhere">${c.replace(/</g, '&lt;')}</span>${cpBtn(p || c)}</div>`;
+  const GUIDE_NEED = [
+    'The <strong>Manage Server</strong> permission in your server (needed for every setup command).',
+    'The bot you want to watch must be <strong>in the same server</strong>. Discord only shows a bot\'s online/offline status to bots that share a server with it.',
+    'In the alert channel, Bot Downtime needs <strong>View Channel</strong>, <strong>Send Messages</strong> and <strong>Embed Links</strong>.'
+  ];
+  const GUIDE_STEPS = [
+    ['Invite the bot', 'Use <strong>Invite Bot</strong> on the home page, pick your server and keep all the permissions ticked.', null, 'Bot Downtime appears in your member list.'],
+    ['Check the target bot is in the server', 'Open the member list and look for the bot you want to watch. Invite it first if it is missing.', null, null],
+    ['Choose the alert channel', 'Pick the channel where offline and online alerts should go. A private staff channel works well.', '/monitor channel', 'A confirmation reply naming the channel.'],
+    ['Add the bot to watch', 'Mention the bot as the option. You can watch up to 25 bots per server, repeat the command for each one.', '/monitor add', 'The bot is added with its current status (online or offline).'],
+    ['Send a test alert', 'Confirms the bot can really post in your channel. If it cannot, the reply shows Discord\'s real error.', '/monitor test', 'A sample alert embed in the alert channel.'],
+    ['Run the check', 'A quick diagnosis: channel permissions, paused bots, bots missing from the server and the last failed alert.', '/monitor check', 'A green result for each monitored bot.']
+  ];
+  const GUIDE_ALERT = [
+    ['🔴 Offline', 'The bot went offline. Shows when it went down and how long it had been online before.'],
+    ['🟢 Online', 'The bot is back. Shows how long it was down.'],
+    ['Buttons', '<strong>Pause 1h</strong> silences that bot for an hour (planned work). <strong>Check now</strong> re-checks it immediately. Both need Manage Server.'],
+    ['Escalation', 'If a bot stays offline past your limit, one louder alert pings the escalation role.'],
+    ['Unstable notice', 'A bot that goes offline 5 times within an hour sends one "unstable" notice and mutes single alerts until it is quiet for 15 minutes, then one closing notice.'],
+    ['Unknown time', 'If Bot Downtime itself was down for a couple of minutes, that gap is marked unknown and never counted as downtime.']
+  ];
+  const GUIDE_MORE = [
+    ['Get pinged when a bot goes down', [
+      'Ping a role (for example your devs) on every offline alert. Run it with no role to clear.', ['/monitor role', null],
+      'Get alerts in your own DMs. Run again to turn off.', ['/monitor dm', null]]],
+    ['Repeat the alert while a bot stays down', [
+      'Re-sends the alert every N minutes (5 to 1440) until the bot is back. Use 0 to turn off.', ['/monitor reminder', null]]],
+    ['Fewer false alarms from quick reconnects', [
+      'Require N checks in a row (1 to 5) before an offline alert. Each check is about 30 seconds. 1 means off.', ['/monitor settings setting:confirm value:3', '?confirm 3']]],
+    ['Escalate if a bot stays down', [
+      'After N minutes still offline, post one louder alert and ping a role. Use <span class="mono">off</span> to disable.', ['/monitor settings setting:escalate value:30', '?escalate 30 @role']]],
+    ['Send alerts to more channels or servers (webhooks)', [
+      '1. In the other channel: <strong>Edit Channel → Integrations → Webhooks → New Webhook → Copy Webhook URL</strong>.<br>2. Add it below. Up to 7 webhooks, alerts and the daily report go to all of them.<br>3. Treat the URL like a password. Anyone with it can post in that channel.', ['/monitor webhook action:add value:<webhook url>', '?webhook add <webhook url>'],
+      'See the list, or remove one by its number.', ['/monitor webhook action:list', '?webhook list']]],
+    ['Also check a website or API (health URL)', [
+      'For a bot that has a web server. The bot counts as online only when its presence is online <strong>and</strong> the URL answers (status below 500). Leave the URL empty to clear it.', ['/monitor url', null]]],
+    ['Live status panel', [
+      'Posts one message that edits itself every minute with all your bots. Pin it in a status channel.', ['/monitor panel', null]]],
+    ['Daily and weekly reports', [
+      'Daily uptime report at an hour you choose (0 to 23, report time zone, <span class="mono">-1</span> or <span class="mono">off</span> to stop).', ['/monitor report hour:9', '?report 9'],
+      'Weekly summary on the day you choose, posted at the report hour.', ['/monitor settings setting:weekly value:mon', '?weekly mon']]],
+    ['Planned maintenance without false alerts', [
+      'Pause a bot for a set time. It resumes by itself and warns you if the bot is still down.', ['/monitor pause minutes:60', '?pause @bot 60'],
+      'Resume early.', ['/monitor resume', null],
+      'A daily quiet window, for example 02:00 for 30 minutes.', ['/monitor schedule', '?schedule @bot 02:00 30'],
+      'Groups let you pause several bots at once. Add bots, then pause the group.', ['/monitor group action:add name:main', '?group add main @bot']]],
+    ['Stats, history and CSV export', [
+      'Uptime for 24h, 7d and 30d, incident count and last online/offline.', ['/monitor stats', null],
+      'The last 10 downtime incidents.', ['/monitor history', null],
+      'Download every incident as a CSV file, for one bot or all.', ['/monitor export', null]]],
+    ['Change the prefix or the alert language', [
+      'Change the chat prefix (1 to 5 characters).', ['/monitor prefix prefix:!', '?prefix !'],
+      'Alerts, panel and reports in English or Indonesian. Command replies stay English.', ['/monitor settings setting:lang value:id', '?lang id']]]
+  ];
+  const GUIDE_FIX = [
+    ['No alerts arrive', 'Run <span class="mono">/monitor check</span>. It names the problem: missing channel permissions (View Channel, Send Messages, Embed Links), a paused bot, or a bot that left the server. Then run <span class="mono">/monitor test</span> to confirm.'],
+    ['The bot shows as offline but it is online', 'Check that it is in the same server as Bot Downtime. If you set a health URL, the URL must also answer with a status below 500, clear it with <span class="mono">/monitor url</span> to test.'],
+    ['I get an alert every time a bot restarts', 'Raise the confirmation checks, for example <span class="mono">?confirm 3</span>, or pause the bot before planned restarts.'],
+    ['Slash commands do not show up', 'Reload Discord (Ctrl+R on desktop, or restart the app). If they are still missing, re-invite the bot using the Invite Bot button so it has the <span class="mono">applications.commands</span> scope.'],
+    ['Prefix commands do nothing', 'Mention the bot on its own to see the current prefix for your server. The default is <span class="mono">?</span>.'],
+    ['I want to stop everything', '<span class="mono">/monitor remove</span> stops watching one bot. Kicking Bot Downtime from the server deletes that server\'s data.']
+  ];
+  const accItem = (t, body, open) => `<div class="acc ${open ? 'open' : ''}"><button type="button" class="acc-btn" data-action="toggle-acc"><span>${t}</span><span class="mono" style="color:var(--dim)">+</span></button><div class="acc-body">${body}</div></div>`;
+
   function renderGuide() {
-    const items = [['Invite Bot', 'Invite ' + CONFIG.botName + ' to your Discord server.'], ['Make sure the target bot is in the server', 'Presence is only visible in the same server.'], ['Run /monitor channel', 'Choose the alert channel.'], ['Run /monitor add @bot', 'Add the target bot to the monitor list.'], ['Check with /monitor check', 'Confirm channel permissions and each bot\'s status.']];
+    $('guide-need').innerHTML = GUIDE_NEED.map(x => `<li>${x}</li>`).join('');
     let done = 0;
-    $('guide-list').innerHTML = items.map((x, i) => {
+    $('guide-list').innerHTML = GUIDE_STEPS.map((x, i) => {
       const c = !!state.checks[i]; if (c) done++;
-      return `<label class="check-item ${c ? 'done' : ''}"><input type="checkbox" data-check="${i}" ${c ? 'checked' : ''}><div><strong>${i + 1}. ${x[0]}</strong><div style="font-size:12.5px;color:var(--muted)">${x[1]}</div></div></label>`;
+      const cmd = x[2] ? cmdRow(x[2]) : '';
+      const exp = x[3] ? `<div style="font-size:12px;color:var(--dim);margin-top:8px">You should see: ${x[3]}</div>` : '';
+      return `<label class="check-item ${c ? 'done' : ''}"><input type="checkbox" data-check="${i}" ${c ? 'checked' : ''}><div style="min-width:0;flex:1"><strong>${i + 1}. ${x[0]}</strong><div style="font-size:12.5px;color:var(--muted);margin-top:3px">${x[1]}</div>${cmd}${exp}</div></label>`;
     }).join('');
-    const pct = Math.round(done / items.length * 100);
+    const pct = Math.round(done / GUIDE_STEPS.length * 100);
     $('guide-pct').textContent = pct + '%'; $('guide-bar').style.width = pct + '%';
+    $('guide-alert').innerHTML = GUIDE_ALERT.map(x => `<div style="display:flex;gap:12px;font-size:13px"><strong style="width:104px;flex-shrink:0">${x[0]}</strong><span style="color:var(--muted)">${x[1]}</span></div>`).join('');
+    $('guide-more').innerHTML = GUIDE_MORE.map((g, n) => {
+      let h = '';
+      for (let i = 0; i < g[1].length; i += 2) h += `<p style="margin-top:${i ? 12 : 0}px">${g[1][i]}</p>${cmdRow(g[1][i + 1][0], g[1][i + 1][1] || g[1][i + 1][0])}${g[1][i + 1][1] ? `<div class="mono" style="font-size:11px;color:var(--dim);margin-top:4px">prefix: ${g[1][i + 1][1].replace(/</g, '&lt;')}</div>` : ''}`;
+      return accItem(g[0], h, false);
+    }).join('');
+    $('guide-fix').innerHTML = GUIDE_FIX.map(x => accItem(x[0], x[1], false)).join('');
+    document.querySelectorAll('[data-support]').forEach(a => { a.href = CONFIG.supportUrl; });
   }
 
   function renderCommands() {

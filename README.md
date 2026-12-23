@@ -16,6 +16,14 @@ Bot Monitor watches other bots in your Discord server and sends an alert when on
 
 **Add it to your server:** [invite link](https://discord.com/oauth2/authorize?client_id=1059611765698203798&permissions=84992&scope=bot%20applications.commands) · [top.gg page](https://top.gg/bot/1059611765698203798) · [support server](https://discord.gg/VhWpAvDsGE)
 
+<div align="center">
+
+<img src="docs/img/alerts.png" alt="Offline and online alerts" width="620">
+
+<sub>Sample alerts in the exact format the bot posts. More in <code>docs/img</code>: <a href="docs/img/panel.png">status panel</a>, <a href="docs/img/report.png">weekly report</a>.</sub>
+
+</div>
+
 Single file, no database, no native dependencies. It runs fine on a small host or even Termux.
 
 ---
